@@ -1,12 +1,17 @@
-"""Bot API front end that streams file downloads instead of storing them.
+"""Bot API front end that streams files both ways instead of storing them.
 
 getFile                      answered here, immediately; nothing is downloaded
 /file/bot<token>/<path>      streamed from Telegram in order, held only in RAM
+sendDocument                 large uploads go straight to Telegram in 512 KB pieces;
+                             the real server then sends the result by file_id
+uploadDocument               the same without sending anything: takes chat_id and document,
+                             returns the file_id (not part of the official API)
 everything else              forwarded unchanged to the real Bot API server
 """
 import asyncio
 import base64
 import hashlib
+import io
 import json
 import logging
 import mimetypes
@@ -18,7 +23,7 @@ from contextlib import aclosing
 from pathlib import Path
 
 from aiohttp import ClientError, ClientSession, ClientTimeout, web
-from pyrogram import Client
+from pyrogram import Client, raw
 from pyrogram.errors import BadRequest, FloodWait, RPCError, Unauthorized
 from pyrogram.file_id import PHOTO_TYPES, FileId, FileType, ThumbnailSource, rle_encode
 
@@ -29,6 +34,12 @@ ALLOWED_BOTS = set(filter(None, re.split(r"[,\s]+", os.environ.get("ALLOWED_BOTS
 MAX_DOWNLOADS = int(os.environ.get("MAX_DOWNLOADS_PER_BOT", "8"))
 SESSIONS = Path(os.environ.get("SESSION_DIR", "/data"))
 CHUNK = 1024 * 1024  # size of the pieces the library yields
+# Uploads smaller than this are forwarded as before; unknown sizes are always streamed.
+STREAM_MIN = int(os.environ.get("STREAM_UPLOADS_OVER", str(10 * 1024 * 1024)))
+PIECE = 512 * 1024   # largest upload piece Telegram accepts
+MAX_PIECES = 4000    # Telegram's limit for bots, i.e. files of up to 2000 MiB
+PARALLEL = 4         # pieces in flight per upload
+THUMB_MAX = 200 * 1024
 
 log = logging.getLogger("botapi-proxy")
 
@@ -187,6 +198,137 @@ async def forget(token):
         (SESSIONS / f"{client.name}.session").unlink(missing_ok=True)
 
 
+# --- streamed uploads --------------------------------------------------------
+
+async def pieces(part):
+    """Cut a file field into pieces, as (data, is_last)."""
+    buffer = bytearray()
+    while chunk := await part.read_chunk(64 * 1024):
+        buffer += chunk
+        while len(buffer) > PIECE:  # strictly more, so the last piece is never empty
+            yield bytes(buffer[:PIECE]), False
+            del buffer[:PIECE]
+    yield bytes(buffer), True
+
+
+async def upload(client, part):
+    """Pass a file field on to Telegram while it is still arriving."""
+    session = await client.get_session(await client.storage.dc_id(), is_media=True)
+    upload_id, count, pending = client.rnd_id(), 0, set()
+
+    async def save(index, total, data):
+        # Failed pieces are retried inside invoke().
+        await session.invoke(raw.functions.upload.SaveBigFilePart(
+            file_id=upload_id, file_part=index, file_total_parts=total, bytes=data,
+        ), timeout=60, sleep_threshold=60)
+
+    async def drain(limit):
+        nonlocal pending
+        while len(pending) > limit:
+            done, pending = await asyncio.wait(pending, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                task.result()
+
+    try:
+        async with aclosing(pieces(part)) as stream:
+            async for data, last in stream:
+                if not data:
+                    raise ApiError(400, "Bad Request: file must be non-empty")
+                if count == MAX_PIECES:
+                    raise ApiError(413, "Request Entity Too Large")
+                # The size isn't known until the end, so only the last piece carries the total.
+                await drain(0 if last else PARALLEL - 1)
+                pending.add(asyncio.create_task(save(count, count + 1 if last else -1, data)))
+                count += 1
+        await drain(0)
+    finally:
+        for task in pending:
+            task.cancel()
+    return raw.types.InputFileBig(id=upload_id, parts=count, name=part.filename)
+
+
+async def find_chat(client, chat_id):
+    if not chat_id:
+        raise ApiError(400, "Bad Request: chat_id is empty")
+    try:
+        return await client.resolve_peer(int(chat_id) if re.fullmatch(r"-?\d+", chat_id) else chat_id)
+    except (BadRequest, KeyError, ValueError):
+        raise ApiError(400, "Bad Request: chat not found") from None
+
+
+async def receive_document(request, token):
+    """Stream the document of a multipart request; returns its fields with a file_id instead."""
+    await verify(token)
+    client = await asyncio.shield(start_login(token))
+    fields = dict(request.query)
+    peer = document = thumb = None
+    name, mime = "file", None
+    try:
+        async with client.save_file_semaphore:
+            async for part in await request.multipart():
+                if part.filename is None:
+                    fields[part.name] = await part.text()
+                elif part.name in ("thumbnail", "thumb") \
+                        or fields.get("thumbnail") == f"attach://{part.name}":
+                    data = bytes(await part.read())
+                    if len(data) > THUMB_MAX:
+                        raise ApiError(400, "Bad Request: thumbnail is too big")
+                    image = io.BytesIO(data)
+                    image.name = part.filename
+                    thumb = await client.save_file(image)
+                elif document is None:
+                    if "chat_id" in fields:  # fail before the transfer if possible
+                        peer = await find_chat(client, fields["chat_id"])
+                    name = part.filename
+                    mime = part.headers.get("Content-Type")
+                    document = await upload(client, part)
+                else:
+                    raise ApiError(400, "Bad Request: more than one document")
+
+        if document is not None:
+            peer = peer or await find_chat(client, fields.get("chat_id"))
+            media = await client.invoke(raw.functions.messages.UploadMedia(
+                peer=peer, media=raw.types.InputMediaUploadedDocument(
+                    file=document, thumb=thumb, force_file=True,
+                    mime_type=mime or mimetypes.guess_type(name)[0] or "application/octet-stream",
+                    attributes=[raw.types.DocumentAttributeFilename(file_name=name)],
+                )), timeout=60, sleep_threshold=60)
+            doc = media.document
+            fields["document"] = FileId(
+                file_type=FileType.DOCUMENT, dc_id=doc.dc_id, media_id=doc.id,
+                access_hash=doc.access_hash, file_reference=doc.file_reference).encode()
+            fields.pop("thumbnail", None)
+            fields.pop("thumb", None)
+    except Unauthorized:
+        await forget(token)
+        raise
+    except BadRequest as e:
+        raise ApiError(400, f"Bad Request: {e.ID}") from None
+    return fields
+
+
+async def upload_document(request, token):
+    if request.content_type != "multipart/form-data":
+        return error(400, "Bad Request: multipart/form-data expected")
+    file_id = (await receive_document(request, token)).get("document")
+    if not file_id:
+        return error(400, "Bad Request: there is no document in the request")
+    return web.json_response({"ok": True, "result": {"file_id": file_id}})
+
+
+async def send_document(request, token):
+    fields = await receive_document(request, token)
+    # The real server does the sending, so every option and the reply work as usual.
+    # A rate limit is waited out here: failing now would waste the whole upload.
+    for attempt in range(5):
+        response = await relay("POST", f"/bot{token}/sendDocument", data=fields)
+        wait = int(response.headers.get("Retry-After", 0)) if response.status == 429 else 0
+        if not 0 < wait <= 120:
+            break
+        await asyncio.sleep(wait)
+    return response
+
+
 # --- handlers ----------------------------------------------------------------
 
 async def get_file(request, token):
@@ -281,8 +423,12 @@ async def forward(request):
     headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_HEADERS}
     headers["Accept-Encoding"] = "identity"
     body = request.content if request.can_read_body else None
-    async with http.request(request.method, UPSTREAM + request.raw_path, headers=headers,
-                            data=body, allow_redirects=False) as r:
+    return await relay(request.method, request.raw_path, body, headers)
+
+
+async def relay(verb, path, data, headers=None):
+    async with http.request(verb, UPSTREAM + path, headers=headers,
+                            data=data, allow_redirects=False) as r:
         payload = await r.read()
         try:
             remember_files(json.loads(payload))
@@ -297,6 +443,12 @@ async def method(request):
         return await get_file(request, request.match_info["token"])
     if ALLOWED_BOTS and request.match_info["token"].split(":")[0] not in ALLOWED_BOTS:
         return error(401, "Unauthorized")
+    if request.match_info["method"].lower() == "senddocument" \
+            and request.content_type == "multipart/form-data" \
+            and (request.content_length is None or request.content_length > STREAM_MIN):
+        return await send_document(request, request.match_info["token"])
+    if request.match_info["method"].lower() == "uploaddocument":
+        return await upload_document(request, request.match_info["token"])
     return await forward(request)
 
 
