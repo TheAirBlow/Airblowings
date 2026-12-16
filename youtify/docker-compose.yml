@@ -1,0 +1,25 @@
+name: youtify
+
+services:
+  wait-for-db:
+    image: postgres:17
+    entrypoint: ["sh", "-c", "until pg_isready -h host -p 5432; do sleep 1; done"]
+    extra_hosts: ["host:host-gateway"]
+  main:
+    build: ./repo
+    restart: unless-stopped
+    depends_on:
+      wait-for-db:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: "postgresql+psycopg://youtify:${DB_PASSWORD}@host:5432/youtify"
+      TZ: "UTC"
+    extra_hosts: ["host:host-gateway"]
+    volumes:
+      - ./config.json:/app/config.json:ro
+      - ./credentials.json:/app/credentials.json:ro
+      - ./logs:/app/logs
+
+networks:
+  shared-db:
+    external: true

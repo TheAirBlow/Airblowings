@@ -1,0 +1,25 @@
+name: telegram
+
+services:
+  bot-api-proxy:
+    build: ./proxy
+    restart: unless-stopped
+    ports:
+     - "127.0.0.1:8005:8081"
+    volumes:
+     - ./data/bot-api-proxy:/data
+    environment:
+     - UPSTREAM=http://bot-api:8081
+     - TELEGRAM_API_ID=${TELEGRAM_API_ID}
+     - TELEGRAM_API_HASH=${TELEGRAM_API_HASH}
+    read_only: true
+    cap_drop: [ALL]
+  bot-api:
+    image: ghcr.io/gramiojs/telegram-bot-api:latest
+    restart: unless-stopped
+    volumes:
+     - ./data/bot-api:/var/lib/telegram-bot-api
+    environment:
+     - TELEGRAM_API_ID=${TELEGRAM_API_ID}
+     - TELEGRAM_API_HASH=${TELEGRAM_API_HASH}
+     - TELEGRAM_LOCAL=1

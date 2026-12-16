@@ -1,0 +1,20 @@
+name: vaultwarden
+
+services:
+  wait-for-db:
+    image: postgres:17
+    entrypoint: ["sh", "-c", "until pg_isready -h host -p 5432; do sleep 1; done"]
+    extra_hosts: ["host:host-gateway"]
+  main:
+    depends_on:
+      wait-for-db:
+        condition: service_completed_successfully
+    image: vaultwarden/server:latest-alpine
+    restart: unless-stopped
+    ports:
+     - "127.0.0.1:8001:80"
+    extra_hosts: ["host:host-gateway"]
+    volumes:
+     - ./data:/data:rw
+    environment:
+     - DATABASE_URL=postgresql://vaultwarden:${DATABASE_PASSWORD}@host:5432/vaultwarden

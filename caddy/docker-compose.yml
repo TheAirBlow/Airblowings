@@ -1,0 +1,12 @@
+services:
+  caddy:
+    build: .
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
+    volumes:
+      - ./conf:/etc/caddy:ro
+      - ./data:/data
+      - ./config:/config
+      - ./html:/var/www/html:ro

@@ -1,0 +1,560 @@
+#!/usr/bin/env python3
+import argparse
+import os
+import re
+import secrets
+import subprocess
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import quote
+
+try:
+    import psycopg2
+    from psycopg2 import sql
+    import pymongo
+except ImportError as exc:
+    sys.exit(f"missing dependency ({exc.name}). Run: sudo apt install python3-psycopg2 python3-pymongo")
+
+ROOT = Path(__file__).resolve().parent
+NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]{0,62}$")
+COLLECTION = re.compile(r"^(?!system\.)[A-Za-z0-9_.-]+$")
+LEVELS = ("ro", "rw", "owner", "none")
+
+EPILOG = """\
+grant specs:  <db>.<table>:<user>:<level>[;...]    (quote them: ; and * are shell-special)
+  ./dbctl grant pg    "appdb.users:alice:ro;appdb.orders:alice:rw"
+  ./dbctl grant mongo "appdb.events:bob:rw"
+  ./dbctl grant pg    "appdb.*:carol:owner"       # whole database
+  ./dbctl grant pg    "appdb.users:alice:none"    # revoke
+
+  table  a table (pg: schema.table too, default public) / collection, or * for all
+  level  ro | rw (data only) | owner (whole db only) | none (revoke)
+"""
+
+
+# --------------------------------------------------------------------------- helpers
+
+def die(msg):
+    sys.exit(f"error: {msg}")
+
+
+def token():
+    return secrets.token_hex(16)
+
+
+def load_env():
+    path = ROOT / ".env"
+    if not path.exists():
+        die("no .env found. Run ./dbctl init")
+    env = {}
+    for line in path.read_text().splitlines():
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            key, _, value = line.partition("=")
+            env[key.strip()] = value.strip()
+    return {**env, **os.environ}
+
+
+_env = None
+
+
+def env():
+    global _env
+    if _env is None:
+        _env = load_env()
+    return _env
+
+
+def host():
+    bind = env().get("BIND_ADDR", "127.0.0.1")
+    return env().get("DBCTL_HOST") or ("127.0.0.1" if bind in ("", "0.0.0.0") else bind)
+
+
+def table(rows, headers):
+    rows = [[str(c) for c in r] for r in rows]
+    widths = [max([len(h)] + [len(r[i]) for r in rows]) for i, h in enumerate(headers)]
+    for line in [headers] + [["-" * w for w in widths]] + rows:
+        print("  ".join(c.ljust(w) for c, w in zip(line, widths)).rstrip())
+
+
+def compose(*args, replace=False):
+    cmd = ["docker", "compose", *args]
+    if replace:
+        os.chdir(ROOT)
+        os.execvp(cmd[0], cmd)
+    sys.exit(subprocess.run(cmd, cwd=ROOT).returncode)
+
+
+# --------------------------------------------------------------------------- specs
+
+@dataclass
+class Spec:
+    db: str
+    table: str   # "*" = whole database
+    user: str
+    level: str
+
+
+def make_spec(db, tbl, user, level):
+    for label, value in (("database", db), ("user", user)):
+        if not NAME.match(value):
+            die(f"invalid {label} name '{value}' (letters, digits, _ and -)")
+    if level not in LEVELS:
+        die(f"level must be one of {', '.join(LEVELS)} (got '{level}')")
+    if level == "owner" and tbl != "*":
+        die(f"'owner' only applies to a whole database (use {db}.*)")
+    return Spec(db, tbl or "*", user, level)
+
+
+def parse_spec(text):
+    parts = text.strip().split(":")
+    if len(parts) != 3 or not all(parts):
+        die(f"bad spec '{text}' (expected db.table:user:level)")
+    target, user, level = parts
+    db, _, tbl = target.partition(".")
+    return make_spec(db, tbl, user, level)
+
+
+def parse_specs(chunks):
+    specs = [parse_spec(s) for chunk in chunks for s in chunk.split(";") if s.strip()]
+    if not specs:
+        die("no grant spec given")
+    return specs
+
+
+# --------------------------------------------------------------------------- postgres
+
+def pg_connect(dbname="postgres", autocommit=False):
+    conn = psycopg2.connect(
+        host=host(), port=env().get("PG_PORT", 5432), dbname=dbname,
+        user=env()["PG_ADMIN_USER"], password=env()["PG_ADMIN_PASSWORD"],
+    )
+    conn.autocommit = autocommit
+    return conn
+
+
+def stmt(template, **idents):
+    """Build SQL with safely quoted identifiers: stmt('GRANT ... {u}', u='alice')."""
+    return sql.SQL(template).format(**{
+        k: v if isinstance(v, sql.Composable) else sql.Identifier(v) for k, v in idents.items()
+    })
+
+
+def pg_whole_db(s):
+    u, d = s.user, s.db
+    stmts = [
+        stmt("REVOKE ALL ON ALL TABLES IN SCHEMA public FROM {u}", u=u),
+        stmt("REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM {u}", u=u),
+        stmt("ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON TABLES FROM {u}", u=u),
+        stmt("ALTER DEFAULT PRIVILEGES IN SCHEMA public REVOKE ALL ON SEQUENCES FROM {u}", u=u),
+    ]
+    if s.level == "none":
+        stmts += [stmt("REVOKE ALL ON SCHEMA public FROM {u}", u=u),
+                  stmt("REVOKE CONNECT ON DATABASE {d} FROM {u}", d=d, u=u)]
+        return stmts
+    stmts += [stmt("GRANT CONNECT ON DATABASE {d} TO {u}", d=d, u=u),
+              stmt("GRANT USAGE ON SCHEMA public TO {u}", u=u)]
+    if s.level == "ro":
+        stmts += [
+            stmt("GRANT SELECT ON ALL TABLES IN SCHEMA public TO {u}", u=u),
+            stmt("GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO {u}", u=u),
+            stmt("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO {u}", u=u),
+            stmt("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO {u}", u=u),
+        ]
+    elif s.level == "rw":
+        stmts += [
+            stmt("GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO {u}", u=u),
+            stmt("GRANT USAGE, SELECT, UPDATE ON ALL SEQUENCES IN SCHEMA public TO {u}", u=u),
+            stmt("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO {u}", u=u),
+            stmt("ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO {u}", u=u),
+        ]
+    elif s.level == "owner":
+        stmts += [stmt("ALTER DATABASE {d} OWNER TO {u}", d=d, u=u),
+                  stmt("ALTER SCHEMA public OWNER TO {u}", u=u)]
+    return stmts
+
+
+def pg_one_table(conn, s):
+    schema, _, name = s.table.rpartition(".")
+    schema = schema or "public"
+    qualified = sql.Identifier(schema, name)
+    with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass(%s)", (qualified.as_string(conn),))
+        if cur.fetchone()[0] is None:
+            die(f"table {schema}.{name} does not exist in {s.db}")
+        cur.execute(
+            "SELECT pg_get_serial_sequence(%s, attname) FROM pg_attribute "
+            "WHERE attrelid = %s::regclass AND attnum > 0 AND NOT attisdropped",
+            (qualified.as_string(conn), qualified.as_string(conn)),
+        )
+        seqs = [sql.SQL(r[0]) for r in cur.fetchall() if r[0]]
+
+    u = s.user
+    stmts = [stmt("REVOKE ALL ON TABLE {t} FROM {u}", t=qualified, u=u)]
+    stmts += [stmt("REVOKE ALL ON SEQUENCE {q} FROM {u}", q=q, u=u) for q in seqs]
+    if s.level != "none":
+        stmts += [stmt("GRANT CONNECT ON DATABASE {d} TO {u}", d=s.db, u=u),
+                  stmt("GRANT USAGE ON SCHEMA {s} TO {u}", s=schema, u=u)]
+        if s.level == "ro":
+            stmts.append(stmt("GRANT SELECT ON TABLE {t} TO {u}", t=qualified, u=u))
+        else:
+            stmts.append(stmt("GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE {t} TO {u}", t=qualified, u=u))
+            stmts += [stmt("GRANT USAGE, SELECT, UPDATE ON SEQUENCE {q} TO {u}", q=q, u=u) for q in seqs]
+    return stmts, f"{schema}.{name}"
+
+
+def grant_pg(s, password):
+    """Returns the password to display (generated or explicit), or None."""
+    shown = password
+    admin = pg_connect(autocommit=True)
+    try:
+        with admin.cursor() as cur:
+            cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (s.user,))
+            role_exists = cur.fetchone() is not None
+            cur.execute("SELECT 1 FROM pg_database WHERE datname = %s", (s.db,))
+            db_exists = cur.fetchone() is not None
+
+            if s.level == "none" and not (role_exists and db_exists):
+                die(f"user '{s.user}' or database '{s.db}' does not exist")
+
+            if not role_exists:
+                shown = password or token()
+                cur.execute(stmt("CREATE ROLE {u} LOGIN PASSWORD {p}", u=s.user, p=sql.Literal(shown)))
+            elif password:
+                cur.execute(stmt("ALTER ROLE {u} PASSWORD {p}", u=s.user, p=sql.Literal(password)))
+
+            if not db_exists:
+                cur.execute(stmt("CREATE DATABASE {d}", d=s.db))
+                # new databases are closed to everyone except explicitly granted roles
+                cur.execute(stmt("REVOKE ALL ON DATABASE {d} FROM PUBLIC", d=s.db))
+    finally:
+        admin.close()
+
+    conn = pg_connect(s.db)
+    try:
+        label = f"{s.db}.*"
+        with conn, conn.cursor() as cur:
+            if not db_exists:
+                cur.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC")
+            if s.table == "*":
+                stmts = pg_whole_db(s)
+            else:
+                stmts, qualified = pg_one_table(conn, s)
+                label = f"{s.db}.{qualified}"
+            for st in stmts:
+                cur.execute(st)
+    finally:
+        conn.close()
+    print(f"postgres: {s.user} -> {s.level} on {label}")
+    return shown
+
+
+def pg_url(user, password, db, in_network):
+    where = "postgres:5432" if in_network else f"localhost:{env().get('PG_PORT', 5432)}"
+    return f"postgresql://{user}:{quote(password, safe='')}@{where}/{db}"
+
+
+# --------------------------------------------------------------------------- mongo
+
+def mongo_client():
+    return pymongo.MongoClient(
+        host=host(), port=int(env().get("MONGO_PORT", 27017)), authSource="admin",
+        username=env()["MONGO_ADMIN_USER"], password=env()["MONGO_ADMIN_PASSWORD"],
+        serverSelectionTimeoutMS=5000,
+    )
+
+
+def grant_mongo(s, password):
+    if s.table != "*" and not COLLECTION.match(s.table):
+        die(f"invalid collection name '{s.table}'")
+    db = mongo_client()[s.db]
+    users = db.command("usersInfo", s.user)["users"]
+    shown = password
+
+    if not users:
+        if s.level == "none":
+            die(f"user '{s.user}' does not exist in '{s.db}'")
+        shown = password or token()
+        db.command("createUser", s.user, pwd=shown, roles=[])
+        held_roles = []
+    else:
+        if password:
+            db.command("updateUser", s.user, pwd=password)
+        held_roles = users[0]["roles"]
+
+    whole = s.table == "*"
+    managed = ["read", "readWrite", "dbOwner"] if whole else [f"ro_{s.table}", f"rw_{s.table}"]
+    held = [r for r in held_roles if r["db"] == s.db and r["role"] in managed]
+    if held:
+        db.command("revokeRolesFromUser", s.user, roles=held)
+
+    if s.level != "none":
+        if whole:
+            role = {"ro": "read", "rw": "readWrite", "owner": "dbOwner"}[s.level]
+        else:
+            # collection-level access needs a custom role scoped to that collection
+            role = f"{s.level}_{s.table}"
+            actions = ["find"] if s.level == "ro" else ["find", "insert", "update", "remove"]
+            privileges = [{"resource": {"db": s.db, "collection": s.table}, "actions": actions}]
+            if db.command("rolesInfo", role)["roles"]:
+                db.command("updateRole", role, privileges=privileges)
+            else:
+                db.command("createRole", role, privileges=privileges, roles=[])
+        db.command("grantRolesToUser", s.user, roles=[{"role": role, "db": s.db}])
+    print(f"mongo: {s.user} -> {s.level} on {s.db}.{s.table}")
+    return shown
+
+
+def mongo_url(user, password, db, in_network):
+    where = "mongo:27017" if in_network else f"localhost:{env().get('MONGO_PORT', 27017)}"
+    return f"mongodb://{user}:{quote(password, safe='')}@{where}/{db}?authSource={db}"
+
+
+# --------------------------------------------------------------------------- templates
+
+ENV_TEMPLATE = r"""# Copy to .env (or run ./dbctl init, which generates passwords for you)
+PG_ADMIN_USER=pgadmin
+PG_ADMIN_PASSWORD=change-me
+MONGO_ADMIN_USER=mongoadmin
+MONGO_ADMIN_PASSWORD=change-me
+
+# 127.0.0.1 = only this host. Use 0.0.0.0 to expose to the network.
+BIND_ADDR=127.0.0.1
+PG_PORT=5432
+MONGO_PORT=27017
+"""
+
+COMPOSE_TEMPLATE = r"""name: shared-db
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PG_ADMIN_USER}
+      POSTGRES_PASSWORD: ${PG_ADMIN_PASSWORD}
+      POSTGRES_DB: postgres
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${PG_PORT:-5432}:5432"
+    networks: [shared-db]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ADMIN_USER}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ADMIN_PASSWORD}
+    volumes:
+      - ./data/mongo/db:/data/db
+      - ./data/mongo/configdb:/data/configdb
+    ports:
+      - "${BIND_ADDR:-127.0.0.1}:${MONGO_PORT:-27017}:27017"
+    networks: [shared-db]
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval \"db.adminCommand('ping').ok\" | grep -q 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+# Other compose stacks join with:
+#   networks:
+#     shared-db:
+#       external: true
+# and reach the databases at hostnames "postgres" and "mongo".
+networks:
+  shared-db:
+    name: shared-db
+"""
+
+
+# --------------------------------------------------------------------------- commands
+
+def cmd_init(_):
+    target = ROOT / ".env"
+    if target.exists():
+        die(".env already exists")
+    text = ENV_TEMPLATE
+    for key in ("PG_ADMIN_PASSWORD", "MONGO_ADMIN_PASSWORD"):
+        text = re.sub(rf"^{key}=.*$", f"{key}={token()}", text, flags=re.M)
+    target.write_text(text)
+    target.chmod(0o600)
+    compose_file = ROOT / "docker-compose.yml"
+    if not compose_file.exists():
+        compose_file.write_text(COMPOSE_TEMPLATE)
+        print("Created docker-compose.yml")
+    for d in ("data/postgres", "data/mongo/db", "data/mongo/configdb"):
+        (ROOT / d).mkdir(parents=True, exist_ok=True)
+    print("Created .env and data/ dirs. Next: ./dbctl up")
+
+
+def cmd_list_dbs(a):
+    if a.engine == "pg":
+        with pg_connect(autocommit=True) as conn, conn.cursor() as cur:
+            cur.execute("SELECT datname, pg_get_userbyid(datdba), pg_size_pretty(pg_database_size(datname)) "
+                        "FROM pg_database WHERE NOT datistemplate ORDER BY 1")
+            table(cur.fetchall(), ["database", "owner", "size"])
+    else:
+        rows = [(d["name"], d["sizeOnDisk"]) for d in mongo_client().list_databases()]
+        table(rows, ["database", "bytes"])
+
+
+def cmd_list_users(a):
+    if a.engine == "pg":
+        with pg_connect(autocommit=True) as conn, conn.cursor() as cur:
+            cur.execute("SELECT rolname, rolsuper, rolcreatedb, rolcanlogin FROM pg_roles "
+                        "WHERE rolname NOT LIKE 'pg\\_%' ORDER BY 1")
+            table(cur.fetchall(), ["user", "superuser", "createdb", "login"])
+    else:
+        users = mongo_client().admin.command("usersInfo", {"forAllDBs": True})["users"]
+        rows = [(f"{u['db']}.{u['user']}", ", ".join(f"{r['role']}@{r['db']}" for r in u["roles"])) for u in users]
+        table(rows, ["user", "roles"])
+
+
+def cmd_show_grants(a):
+    if a.engine == "pg":
+        conn = pg_connect(a.db, autocommit=True)
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT table_schema, table_name, string_agg(privilege_type, ', ' ORDER BY privilege_type) "
+                "FROM information_schema.role_table_grants "
+                "WHERE grantee = %s AND table_schema NOT IN ('pg_catalog', 'information_schema') "
+                "GROUP BY 1, 2 ORDER BY 1, 2", (a.user,))
+            table(cur.fetchall(), ["schema", "table", "privileges"])
+    else:
+        info = mongo_client()[a.db].command(
+            "usersInfo", {"user": a.user, "db": a.db}, showPrivileges=True)["users"]
+        if not info:
+            die(f"no such user '{a.user}' in '{a.db}'")
+        print("roles:", ", ".join(r["role"] for r in info[0]["roles"]) or "(none)")
+        rows = [(p["resource"].get("collection") or "*", ",".join(p["actions"]))
+                for p in info[0].get("inheritedPrivileges", [])]
+        table(rows, ["collection", "actions"])
+
+
+def apply(engine, specs, password=None):
+    for s in specs:
+        shown = (grant_pg if engine == "pg" else grant_mongo)(s, password)
+        if shown:
+            if shown != password:
+                print(f"  password: {shown}")
+            url = pg_url if engine == "pg" else mongo_url
+            print(f"  in-network: {url(s.user, shown, s.db, True)}")
+            print(f"  host:       {url(s.user, shown, s.db, False)}")
+
+
+def cmd_grant(a):
+    apply(a.engine, parse_specs(a.specs))
+
+
+def cmd_add_user(a):
+    apply(a.engine, [make_spec(a.db, "*", a.user, a.level)], a.password)
+
+
+def cmd_passwd(a):
+    password = a.password or token()
+    if a.engine == "pg":
+        with pg_connect(autocommit=True) as conn, conn.cursor() as cur:
+            cur.execute("SELECT 1 FROM pg_roles WHERE rolname = %s", (a.user,))
+            if cur.fetchone() is None:
+                die(f"user '{a.user}' does not exist")
+            cur.execute(stmt("ALTER ROLE {u} PASSWORD {p}", u=a.user, p=sql.Literal(password)))
+    else:
+        if not a.db:
+            die("mongo users belong to a database: pass -d <db>")
+        db = mongo_client()[a.db]
+        if not db.command("usersInfo", a.user)["users"]:
+            die(f"user '{a.user}' does not exist in '{a.db}'")
+        db.command("updateUser", a.user, pwd=password)
+    print(f"password for {a.user} ({a.engine}): {password}")
+
+
+def cmd_drop_user(a):
+    if a.engine == "pg":
+        with pg_connect(a.db, autocommit=True) as conn, conn.cursor() as cur:
+            cur.execute(stmt("DROP OWNED BY {u}", u=a.user))
+        # fails if the role still has access in other databases: drop it there first
+        with pg_connect(autocommit=True) as conn, conn.cursor() as cur:
+            cur.execute(stmt("DROP ROLE {u}", u=a.user))
+    else:
+        mongo_client()[a.db].command("dropUser", a.user)
+    print(f"dropped {a.user} ({a.engine})")
+
+
+# --------------------------------------------------------------------------- cli
+
+def build_parser():
+    p = argparse.ArgumentParser(
+        prog="dbctl", description="Admin helper for the shared PostgreSQL + MongoDB stack.",
+        epilog=EPILOG, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True, metavar="<command>")
+
+    def add(name, func, help_, engine=True):
+        sp = sub.add_parser(name, help=help_, description=help_)
+        if engine:
+            sp.add_argument("engine", choices=["pg", "mongo"])
+        sp.set_defaults(func=func)
+        return sp
+
+    add("init", cmd_init, "create .env with random admin passwords and the data dirs", engine=False)
+    for name, text in (("up", "start the stack"), ("down", "stop the stack"),
+                       ("ps", "show container status"), ("logs", "follow logs")):
+        add(name, None, text, engine=False)
+    sub.add_parser("psql", help="admin psql shell (extra args are passed through)")
+    sub.add_parser("mongo", help="admin mongosh shell (extra args are passed through)")
+
+    add("list-dbs", cmd_list_dbs, "list databases")
+    add("list-users", cmd_list_users, "list users")
+
+    sp = add("show-grants", cmd_show_grants, "show what a user can access in a database")
+    sp.add_argument("user"); sp.add_argument("db")
+
+    sp = add("grant", cmd_grant, "grant/revoke access using db.table:user:level specs")
+    sp.add_argument("specs", nargs="+", metavar="spec")
+
+    sp = add("add-user", cmd_add_user, "shortcut: grant a level on a whole database")
+    sp.add_argument("user"); sp.add_argument("db")
+    sp.add_argument("level", nargs="?", default="rw", choices=["ro", "rw", "owner"])
+    sp.add_argument("-p", "--password", help="set this password instead of generating one")
+
+    sp = add("passwd", cmd_passwd, "reset a user's password (random unless -p given)")
+    sp.add_argument("user")
+    sp.add_argument("-d", "--db", help="database (required for mongo)")
+    sp.add_argument("-p", "--password")
+
+    sp = add("drop-user", cmd_drop_user, "drop a user")
+    sp.add_argument("user"); sp.add_argument("db")
+    return p
+
+
+def main():
+    argv = sys.argv[1:]
+    # interactive shells and docker wrappers pass remaining args straight through
+    if argv and argv[0] == "psql":
+        compose("exec", "postgres", "psql", "-U", env()["PG_ADMIN_USER"], "-d", "postgres", *argv[1:], replace=True)
+    if argv and argv[0] == "mongo":
+        compose("exec", "mongo", "sh", "-c",
+                'exec mongosh -u "$MONGO_INITDB_ROOT_USERNAME" -p "$MONGO_INITDB_ROOT_PASSWORD" '
+                '--authenticationDatabase admin "$@"', "sh", *argv[1:], replace=True)
+    wrappers = {"up": ["up", "-d", "--wait"], "down": ["down"], "ps": ["ps"], "logs": ["logs", "-f", "--tail=100"]}
+    if argv and argv[0] in wrappers:
+        compose(*wrappers[argv[0]], *argv[1:])
+
+    args = build_parser().parse_args(argv)
+    try:
+        args.func(args)
+    except psycopg2.Error as exc:
+        die((exc.pgerror or str(exc)).strip())
+    except pymongo.errors.PyMongoError as exc:
+        die(str(exc))
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,85 @@
+name: monitoring
+
+services:
+  prometheus:
+    image: prom/prometheus
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --enable-feature=created-timestamp-zero-ingestion
+    networks: [default, frostbite]
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./data/prometheus:/prometheus
+      - ./pushgateway_password:/etc/prometheus/pushgateway_password:ro
+
+  pushgateway:
+    image: prom/pushgateway
+    restart: unless-stopped
+    command:
+      - --persistence.file=/data/pushgateway.data
+      - --persistence.interval=5m
+      - --web.config.file=/etc/pushgateway/web.yml
+    ports:
+      - "127.0.0.1:8004:9091"
+    volumes:
+      - ./data/pushgateway:/data
+      - ./pushgateway-web.yml:/etc/pushgateway/web.yml:ro
+
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: "host:5432/postgres?sslmode=disable"
+      DATA_SOURCE_USER: exporter
+      DATA_SOURCE_PASS: ${DATABASE_PASSWORD_POSTGRES}
+    extra_hosts: ["host:host-gateway"]
+
+  mongodb-exporter:
+    image: percona/mongodb_exporter:0.40
+    restart: unless-stopped
+    command:
+      - --mongodb.uri=mongodb://exporter:${DATABASE_PASSWORD_MONGO}@host:27017/admin
+      - --collect-all
+    extra_hosts: ["host:host-gateway"]
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    restart: unless-stopped
+    privileged: true
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=30s
+    devices:
+      - /dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+
+  node-exporter:
+    image: prom/node-exporter
+    restart: unless-stopped
+    pid: host
+    command:
+      - --path.rootfs=/host
+    volumes:
+      - /:/host:ro,rslave
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/blackbox/blackbox.yml
+    volumes:
+      - ./blackbox.yml:/etc/blackbox/blackbox.yml:ro
+    extra_hosts: ["host:host-gateway"]
+
+networks:
+  frostbite:
+    name: frostbite_default
+    external: true

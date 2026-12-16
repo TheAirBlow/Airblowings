@@ -1,0 +1,31 @@
+name: grafana
+
+services:
+  wait-for-db:
+    image: postgres:17
+    entrypoint: ["sh", "-c", "until pg_isready -h host -p 5432; do sleep 1; done"]
+    extra_hosts: ["host:host-gateway"]
+  main:
+    image: grafana/grafana-oss:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8002:3000"
+    depends_on:
+      wait-for-db:
+        condition: service_completed_successfully
+    environment:
+      GF_DATABASE_TYPE: postgres
+      GF_DATABASE_HOST: host:5432
+      GF_DATABASE_NAME: grafana
+      GF_DATABASE_USER: grafana
+      GF_DATABASE_PASSWORD: ${DATABASE_PASSWORD}
+    volumes:
+      - ./data:/var/lib/grafana
+      - ./provisioning:/etc/grafana/provisioning:ro
+    extra_hosts: ["host:host-gateway"]
+    networks: [monitoring]
+
+networks:
+  monitoring:
+    name: monitoring_default
+    external: true

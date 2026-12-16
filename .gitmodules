@@ -1,0 +1,6 @@
+[submodule "peaksync"]
+	path = peaksync/repo
+	url = https://github.com/theairblow/PeakSync
+[submodule "youtify"]
+	path = youtify/repo
+	url = https://github.com/TheAirBlow/YouTify

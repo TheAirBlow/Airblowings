@@ -1,0 +1,2 @@
+#!/usr/bin/bash
+docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile

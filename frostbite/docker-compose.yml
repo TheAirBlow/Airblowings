@@ -1,0 +1,78 @@
+name: frostbite
+
+services:
+  wait-for-db:
+    profiles: [panel]
+    image: postgres:17
+    entrypoint: ["sh", "-c", "until pg_isready -h host -p 5432; do sleep 1; done"]
+    extra_hosts: ["host:host-gateway"]
+
+  backend:
+    profiles: [panel]
+    image: ghcr.io/theairblow/frostbite-panel:edge
+    restart: unless-stopped
+    depends_on:
+      wait-for-db:
+        condition: service_completed_successfully
+    environment:
+      FROSTBITE_DATABASE_URL: postgres://frostbite:${POSTGRES_PASSWORD}@host:5432/frostbite?sslmode=disable
+      FROSTBITE_SERVER_PUBLIC_URL: ${FROSTBITE_PUBLIC_URL:-}
+      FROSTBITE_AUTH_BOOTSTRAP_USER: ${FROSTBITE_ADMIN_USER:-admin}
+      FROSTBITE_AUTH_BOOTSTRAP_PASS: ${FROSTBITE_ADMIN_PASS:-}
+      FROSTBITE_AUTH_COOKIE_SECURE: ${FROSTBITE_COOKIE_SECURE:-false}
+      FROSTBITE_METRICS_ADDR: 0.0.0.0:9091
+      FROSTBITE_METRICS_PER_USER: ${FROSTBITE_METRICS_PER_USER:-true}
+    extra_hosts: ["host:host-gateway"]
+    volumes:
+      - ./data/panel:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  frontend:
+    profiles: [panel]
+    image: ghcr.io/theairblow/frostbite-web:edge
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NUXT_BACKEND_URL: http://backend:8080
+    ports:
+      - "127.0.0.1:8000:3000"
+
+  agent-xray:
+    profiles: [xray]
+    image: ghcr.io/theairblow/frostbite-agent-xray:edge
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      FROSTBITE_PANEL_URL: http://127.0.0.1:8000
+      FROSTBITE_TOKEN: ${FROSTBITE_XRAY_TOKEN:-}
+    volumes:
+      - ./data/agent-xray:/data
+
+  agent-turnable:
+    profiles: [turnable]
+    image: ghcr.io/theairblow/frostbite-agent-turnable:edge
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      FROSTBITE_PANEL_URL: http://127.0.0.1:8000
+      FROSTBITE_TOKEN: ${FROSTBITE_TURNABLE_TOKEN:-}
+    volumes:
+      - ./data/agent-turnable:/data
+
+  agent-wireguard:
+    profiles: [wireguard]
+    image: ghcr.io/theairblow/frostbite-agent-wireguard:edge
+    restart: unless-stopped
+    network_mode: host
+    cap_add: [NET_ADMIN]
+    environment:
+      FROSTBITE_PANEL_URL: http://127.0.0.1:8000
+      FROSTBITE_TOKEN: ${FROSTBITE_WIREGUARD_TOKEN:-}
+    volumes:
+      - ./data/agent-wireguard:/data

@@ -1,0 +1,9 @@
+name: peaksync
+
+services:
+  main:
+    build: ./repo/
+    env_file: .env
+    volumes:
+      - ./data:/data
+    restart: unless-stopped
