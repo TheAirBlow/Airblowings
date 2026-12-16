@@ -1,0 +1,9 @@
+FROM python:3.13-slim
+RUN pip install --no-cache-dir "psycopg[binary]>=3.2,<4" \
+ && useradd --uid 10001 --no-create-home notifier \
+ && install -d -o notifier -g notifier /state
+WORKDIR /app
+COPY --chmod=644 notifier.py /app/notifier.py
+USER notifier
+HEALTHCHECK --interval=60s --start-period=60s CMD ["python", "-c", "import os,sys,time; sys.exit(time.time()-os.path.getmtime('/state/heartbeat') > 600)"]
+ENTRYPOINT ["python", "/app/notifier.py"]

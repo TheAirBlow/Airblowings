@@ -18,3 +18,22 @@ services:
      - ./data:/data:rw
     environment:
      - DATABASE_URL=postgresql://vaultwarden:${DATABASE_PASSWORD}@host:5432/vaultwarden
+  notifier:
+    depends_on:
+      wait-for-db:
+        condition: service_completed_successfully
+    build: ./notifier
+    restart: always
+    extra_hosts: ["host:host-gateway"]
+    volumes:
+     - ./data/notifier:/state
+    environment:
+     - PGHOST=host
+     - PGDATABASE=vaultwarden
+     - PGUSER=vaultwarden
+     - PGPASSWORD=${DATABASE_PASSWORD}
+     - TG_API_BASE=http://host:8005/
+     - TG_TOKEN=${TELEGRAM_TOKEN}
+     - TG_CHAT_ID=${TELEGRAM_CHAT_ID}
+    read_only: true
+    cap_drop: [ALL]
