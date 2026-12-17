@@ -12,7 +12,7 @@ services:
     image: vaultwarden/server:latest-alpine
     restart: unless-stopped
     ports:
-     - "127.0.0.1:8001:80"
+     - "8001:80"
     extra_hosts: ["host:host-gateway"]
     volumes:
      - ./data:/data:rw

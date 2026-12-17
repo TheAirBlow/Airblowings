@@ -51,7 +51,7 @@ services:
       - --persistence.interval=5m
       - --web.config.file=/etc/pushgateway/web.yml
     ports:
-      - "127.0.0.1:8004:9091"
+      - "8004:9091"
     volumes:
       - ./data/pushgateway:/data
       - ./pushgateway-web.yml:/etc/pushgateway/web.yml:ro

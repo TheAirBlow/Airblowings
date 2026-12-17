@@ -14,9 +14,8 @@ receivers:
         parse_mode: HTML
         send_resolved: true
         message: |-
-          {{ if eq .Status "firing" }}🔥{{ else }}✅{{ end }} <b>{{ .Status | toUpper }}</b>
           {{ range .Alerts -}}
-          <b>{{ .Annotations.summary }}</b>
+          <b>{{ if eq .Status "resolved" }}✅ Resolved{{ else }}🔥 Firing{{ end }} | {{ .Annotations.summary }}</b>
           {{ .Annotations.description }}
           <i>{{ .Labels.alertname }}, {{ .Labels.severity }}</i>
           {{ end }}

@@ -6,7 +6,7 @@ services:
     container_name: nextcloud
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8003:80"
+      - "8003:80"
     environment:
       SQLITE_DATABASE: nextcloud
       NEXTCLOUD_ADMIN_USER: ${ADMIN_USER}

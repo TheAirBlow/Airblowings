@@ -19,20 +19,6 @@ groups:
           summary: "{{ $labels.icon }} {{ $labels.service }} is slow"
           description: "{{ $labels.instance }} answers in {{ $value | humanizeDuration }}."
 
-      - alert: ContainerGone
-        expr: |
-          count by (container_label_com_docker_compose_project, container_label_com_docker_compose_service)
-            (last_over_time(container_last_seen{container_label_com_docker_compose_service!~"|wait-for-db"}[1d]))
-          unless
-          count by (container_label_com_docker_compose_project, container_label_com_docker_compose_service)
-            (container_last_seen{container_label_com_docker_compose_service!~"|wait-for-db"})
-        for: 2m
-        labels:
-          severity: critical
-        annotations:
-          summary: "🐳 {{ $labels.container_label_com_docker_compose_project }}: {{ $labels.container_label_com_docker_compose_service }} is not running"
-          description: "The container disappeared from cAdvisor. It stays flagged for a day or until it comes back."
-
       - alert: ContainerRestarting
         expr: changes(container_start_time_seconds{container_label_com_docker_compose_service!=""}[15m]) >= 3
         for: 1m
