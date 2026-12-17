@@ -1,0 +1,59 @@
+{
+    email theairblow@gmail.com
+    acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
+
+    servers {
+        trusted_proxies cloudflare {
+            interval 12h
+            timeout 15s
+        }
+
+        client_ip_headers CF-Connecting-IP
+
+        protocols h1 h2
+
+        listener_wrappers {
+            proxy_protocol {
+                allow 127.0.0.1/32
+            }
+            tls
+        }
+    }
+}
+
+import /etc/caddy/cloudflare_ips.caddy
+import /etc/caddy/vpn.caddy
+
+*.airblo.ws {
+    import cloudflare_only
+    abort
+}
+
+the.airblo.ws {
+    root * /var/www/html
+    file_server
+}
+
+airblo.ws {
+    redir https://the.airblo.ws/ permanent
+}
+
+stats.airblo.ws {
+    import cloudflare_only
+    reverse_proxy 127.0.0.1:8002
+}
+
+pg.airblo.ws {
+    import cloudflare_only
+    reverse_proxy 127.0.0.1:8004
+}
+
+pass.airblo.ws {
+    import cloudflare_only
+    reverse_proxy 127.0.0.1:8001
+}
+
+vpn.airblo.ws {
+    import cloudflare_only
+    reverse_proxy 127.0.0.1:8000
+}
