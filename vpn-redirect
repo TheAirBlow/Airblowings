@@ -1,0 +1,40 @@
+#!/bin/bash
+set -euo pipefail
+
+IFACE=eth1
+CHAIN=VPN_REDIRECT
+TIMEOUT=120
+ipt() { iptables -w -t nat "$@"; }
+
+exec 9>/run/vpn-redirect.lock
+flock 9
+
+get_ips() {
+  ip -4 -o addr show dev "$IFACE" scope global 2>/dev/null \
+    | awk '{split($4,a,"/"); print a[1]}' || true
+}
+
+ips=$(get_ips)
+while [ -z "$ips" ]; do
+  if [ "$SECONDS" -ge "$TIMEOUT" ]; then
+    echo "no IPv4 address on $IFACE after ${TIMEOUT}s" >&2
+    exit 1
+  fi
+  sleep 1
+  ips=$(get_ips)
+done
+
+ipt -N "$CHAIN" 2>/dev/null || true
+rule() { echo "$CHAIN" -d "$1" -p tcp --dport 443 -j DNAT --to-destination :8443; }
+
+for ip in $ips; do
+  ipt -C $(rule "$ip") 2>/dev/null || ipt -A $(rule "$ip")
+done
+
+for old in $(ipt -S "$CHAIN" | awk '$1 == "-A" && $4 ~ /\/32$/ {sub("/32", "", $4); print $4}'); do
+  case " $ips " in *" $old "*) ;; *) ipt -D $(rule "$old") ;; esac
+done
+
+for hook in PREROUTING OUTPUT; do
+  ipt -C "$hook" -j "$CHAIN" 2>/dev/null || ipt -I "$hook" 1 -j "$CHAIN"
+done

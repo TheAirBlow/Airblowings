@@ -32,8 +32,7 @@ Docker Compose stacks for my self-hosted infrastructure. Each folder is its own 
 
 3. Run `./setup` to create `.venv` with the dependencies of the management scripts ([dbctl](databases/dbctl), [backup](backup/backup) and [fetchips](caddy/fetchips) run through it).
 
-4. Start the databases first, since most stacks depend on them.
-   Then start them and create a database and user per app, see [dbctl](#dbctl):
+4. Start the databases first, since most stacks depend on them, and create a database and user per app with [dbctl](#dbctl):
 
    ```bash
    cd databases && ./dbctl up
@@ -41,6 +40,24 @@ Docker Compose stacks for my self-hosted infrastructure. Each folder is its own 
    ```
 
 5. For every other stack, write its `.env` with the variables its compose file references, then `docker compose up -d`.
+6. Install the [cron jobs](#cron-jobs) and set up the [firewall](FIREWALL.md).
+
+## Cron jobs
+Everything scheduled on the host lives in root's crontab (`crontab -e`):
+
+```
+0 0 * * * /opt/docker/caddy/fetchips 2>&1 | logger -t fetchips
+0 0 * * * /opt/docker/backup/backup 2>&1 | logger -t backup
+@reboot /opt/docker/vpn-redirect 2>&1 | logger -t vpn-redirect
+```
+
+| Job | When | What it does |
+| --- | --- | --- |
+| [fetchips](caddy/fetchips) | daily | Refreshes Cloudflare's IP ranges, see [Caddy](#caddy) |
+| [backup](backup/backup) | daily | Encrypted backup to Telegram, see [Backups](#backups) |
+| [vpn-redirect](vpn-redirect) | on boot | Redirects HTTPS on `eth1` to port 8443, see [FIREWALL.md](FIREWALL.md) |
+
+Output goes to the journal through `logger`, so read it with `journalctl -t <tag>`.
 
 ## dbctl
 [dbctl](databases/dbctl) is the admin helper for the shared databases. It runs through the shared `.venv` and reads the admin credentials from `databases/.env`. Set `DBCTL_HOST` if the databases are not on `127.0.0.1`.
@@ -72,10 +89,7 @@ cd caddy && docker compose up -d --build
 ./reload
 ```
 
-[fetchips](caddy/fetchips) downloads Cloudflare's IP ranges into `conf/cloudflare_ips.caddy` as a `cloudflare_only` snippet, which sites import to reject traffic that skips Cloudflare. It reloads Caddy only when the ranges change, so a daily cron entry is enough:
-```
-0 0 * * * root /opt/docker/caddy/fetchips 2>&1 | logger -t fetchips
-```
+[fetchips](caddy/fetchips) downloads Cloudflare's IP ranges into `conf/cloudflare_ips.caddy` as a `cloudflare_only` snippet, which sites import to reject traffic that skips Cloudflare. It reloads Caddy only when the ranges change, so a daily run is enough.
 
 ## Backups
 [backup](backup/backup) streams `files`, `postgres` and `mongo` jobs through zstd and age, splits them into parts and posts them as albums to a Telegram group through the local Bot API proxy. Nothing is written to disk. It needs `zstd` and `age` on the host and a `backup/.env` with:
@@ -97,10 +111,7 @@ backup/backup list             # files the files job would include
 backup/backup restore DIR      # restore the newest archives from a folder
 ```
 
-Failed jobs are retried after 5 minutes, 15 minutes and an hour, then reported in the chat. Restoring asks for the private age key, checks every archive first and asks before anything is overwritten. Add a daily cron entry for it:
-```
-0 0 * * * root /opt/docker/backup/backup 2>&1 | logger -t backup
-```
+Failed jobs are retried after 5 minutes, 15 minutes and an hour, then reported in the chat. Restoring asks for the private age key, checks every archive first and asks before anything is overwritten.
 
 ## Alerts
 Prometheus evaluates [rules.yml](monitoring/rules.yml) (service probes, containers, PostgreSQL, MongoDB, the monitoring stack itself and the host) and sends firing alerts to Alertmanager, which posts them to Telegram through the local Bot API proxy ([alertmanager.yml](monitoring/alertmanager.yml)). Before starting it, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `monitoring/.env`. Reload after editing rules or the receiver:
