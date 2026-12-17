@@ -66,7 +66,7 @@ services:
     extra_hosts: ["host:host-gateway"]
 
   mongodb-exporter:
-    image: percona/mongodb_exporter:0.40@sha256:d66daa6aff0513860d1577cee3b55ab82fde43394f8319d7b4674411b9153cce
+    image: percona/mongodb_exporter:0.55@sha256:97036738a551ced8134e4fb5e742df9dcac1a94a654b3a4cd9027c20ce59bb2a
     restart: unless-stopped
     command:
       - --mongodb.uri=mongodb://exporter:${DATABASE_PASSWORD_MONGO}@host:27017/admin
