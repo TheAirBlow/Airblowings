@@ -30,14 +30,11 @@ LEFT JOIN users contact ON contact.uuid = ea.grantee_uuid
 WHERE ea.status IN (3, 4)
 """
 
-
 class SendError(Exception):
     pass
 
-
 def log(text):
     print(text, flush=True)
-
 
 def send(text):
     data = urllib.parse.urlencode({"chat_id": CHAT_ID, "text": text, "parse_mode": "Markdown"}).encode()
@@ -55,20 +52,16 @@ def send(text):
     if not ok:
         raise SendError(f"unexpected gateway reply: {body[:300]!r}")
 
-
 def save(state):
     tmp = STATE.with_suffix(".tmp")
     tmp.write_text(json.dumps(state))
     tmp.replace(STATE)
 
-
 def fetch():
     with psycopg.connect(connect_timeout=10) as con:
         return con.execute(QUERY).fetchall()
 
-
 def process(rows, state):
-    """Send what is new. State is saved only after a send, so failures are retried."""
     now = time.time()
     active = set()
     for uuid, status, atype, days, started, owner, contact in rows:
@@ -78,7 +71,6 @@ def process(rows, state):
         kind = "takeover" if atype == 1 else "view"
 
         if status == INITIATED and (not same or now - old["sent"] >= REPEAT):
-            # Vaultwarden stores UTC without a time zone.
             deadline = f"{started + timedelta(days=days):%Y-%m-%d %H:%M} UTC" if started else "unknown"
             send(f"🚨 *Vaultwarden*: {contact} requested emergency access ({kind}) "
                  f"to {owner}'s vault.\nGranted automatically after: {deadline}")
@@ -99,7 +91,6 @@ def process(rows, state):
         del state[uuid]
         save(state)
         log(f"alert sent: {uuid} cleared")
-
 
 def main():
     if "--test" in sys.argv:
@@ -131,7 +122,6 @@ def main():
         except SendError as e:
             log(f"send failed, will retry: {e}")
         time.sleep(INTERVAL)
-
 
 if __name__ == "__main__":
     main()

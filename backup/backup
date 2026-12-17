@@ -1,14 +1,20 @@
-#!/usr/bin/env python3
-"""Encrypted backups to a Telegram group, streamed from start to finish.
+#!/usr/bin/env bash
+""":"
+dir=$(dirname "$(readlink -f "$0")")
+python="$dir/../.venv/bin/python"
+if [ ! -x "$python" ]; then
+    echo "error: no .venv, run ./setup in the repository root" >&2
+    exit 1
+fi
+exec "$python" "$(readlink -f "$0")" "$@"
+"""
+__doc__ = """Encrypted backups to a Telegram group, streamed from start to finish.
 
   source -> zstd -> age (public key) -> parts -> Bot API -> one album
 
   backup.py [job ...] [-f PATH]   back up, see below
   backup.py restore [PATH ...]    restore downloaded archives, see restore -h
   backup.py list                  show which files the files backup contains
-
-Example /etc/cron.d/backup, every day at 04:17:
-  17 4 * * * root nice ionice -c3 /opt/docker/backup/backup.py 2>&1 | logger -t backup
 """
 import argparse
 import fcntl
@@ -59,16 +65,13 @@ JOBS = ("files", *DUMPS)
 
 log = logging.getLogger("backup")
 
-
 class Failure(Exception):
     pass
-
 
 class RateLimit(Failure):
     def __init__(self, text, seconds):
         super().__init__(text)
         self.seconds = seconds
-
 
 # --- settings ----------------------------------------------------------------
 
@@ -81,21 +84,18 @@ def load_env():
                 env[key.strip()] = value.strip().strip("\"'")
     return {**env, **os.environ}
 
-
 def parse_units(text, units):
     match = re.fullmatch(r"(\d+)([a-z]?)", text.strip().lower())
     if not match or match[2] not in units or not int(match[1]):
         sys.exit(f"error: can't understand '{text}'")
     return int(match[1]) * units[match[2]]
 
-
 def need(key):
     return ENV.get(key) or sys.exit(f"error: {key} is not set in {HERE / '.env'}")
 
-
 ENV = load_env()
 ROOT = Path(ENV.get("ROOT") or (HERE.parent if HERE.name == "backup" else "/opt/docker")).resolve()
-PART_SIZE = parse_units(ENV.get("PART_SIZE") or "1900m", {"": 1, "k": 1 << 10, "m": 1 << 20, "g": 1 << 30})
+PART_SIZE = parse_units(ENV.get("PART_SIZE") or "2000m", {"": 1, "k": 1 << 10, "m": 1 << 20, "g": 1 << 30})
 EXCLUDE |= {p.strip().strip("/") for p in ENV.get("EXCLUDE", "").split(",") if p.strip()}
 
 
@@ -104,14 +104,11 @@ EXCLUDE |= {p.strip().strip("/") for p in ENV.get("EXCLUDE", "").split(",") if p
 class Refused(Exception):
     pass
 
-
 def until_refused(blocks, connection):
-    """Stop sending as soon as there is a reply, as it would be lost otherwise."""
     for block in blocks:
         if select.select([connection.sock], [], [], 0)[0]:
             raise Refused
         yield block
-
 
 def request(method, body, content_type):
     url = urlsplit(ENV.get("API_URL") or "http://127.0.0.1:8005")
@@ -140,9 +137,7 @@ def request(method, body, content_type):
         raise Failure(text)
     return reply["result"]
 
-
 def call(method, **fields):
-    """An ordinary request, waiting out rate limits."""
     body = json.dumps({"chat_id": need("CHAT_ID"), **fields}).encode()
     for _ in range(5):
         try:
@@ -151,9 +146,7 @@ def call(method, **fields):
             time.sleep(e.seconds)
     raise Failure(f"{method}: still rate limited")
 
-
 def wait_until_ready():
-    """The proxy and the Bot API server need a moment after a start."""
     deadline = time.monotonic() + 60
     while True:
         try:
@@ -164,9 +157,7 @@ def wait_until_ready():
             log.info("waiting for the Bot API: %s", e)
             time.sleep(5)
 
-
 def upload(name, blocks):
-    """Upload a file that is still being produced, without posting it. Returns its file_id."""
     boundary = secrets.token_hex(16)
 
     def body():
@@ -178,9 +169,7 @@ def upload(name, blocks):
 
     return request("uploadDocument", body(), f"multipart/form-data; boundary={boundary}")["file_id"]
 
-
 def post(file_ids):
-    """Post uploaded files as one album, or as several if there are too many."""
     thread = {"message_thread_id": ENV["THREAD_ID"]} if ENV.get("THREAD_ID") else {}
     albums = -(-len(file_ids) // ALBUM)
     sent = []
@@ -200,11 +189,9 @@ def post(file_ids):
                 log.warning("leftover message: %s", e)
         raise
 
-
 # --- files -------------------------------------------------------------------
 
 def walk(path, name):
-    """Yield (path, name in the archive), never following symlinks."""
     with os.scandir(path) as entries:
         entries = sorted(entries, key=lambda e: e.name)
     for entry in entries:
@@ -218,10 +205,7 @@ def walk(path, name):
             except FileNotFoundError:
                 pass  # removed meanwhile
 
-
 class Exactly:
-    """Reads exactly as many bytes as the tar header promised, whatever the file does."""
-
     def __init__(self, file, size, name):
         self.file, self.left, self.name = file, size, name
 
@@ -233,7 +217,6 @@ class Exactly:
             data += bytes(count - len(data))
         self.left -= len(data)
         return data
-
 
 def write_tar(out):
     with tarfile.open(fileobj=out, mode="w|", format=tarfile.PAX_FORMAT, bufsize=BLOCK) as tar:
@@ -248,7 +231,6 @@ def write_tar(out):
             except FileNotFoundError:
                 log.info("%s disappeared, skipped", name)
             tar.members.clear()  # otherwise it remembers every file
-
 
 # --- pipeline ----------------------------------------------------------------
 
@@ -311,7 +293,6 @@ class Pipeline:
         if self.thread:
             self.thread.join()
 
-
 def archive_name(job, stamp):
     if isinstance(job, Path):  # name.tar.gz -> name-<stamp>.tar.gz
         name = re.sub(r'["\\\r\n]', "_", job.name)
@@ -323,9 +304,7 @@ def archive_name(job, stamp):
         stem, extension = job, "." + (DUMPS[job][1] if job in DUMPS else "tar")
     return f"{stem}-{stamp}{extension}.zst.age"
 
-
 def backup(job, stamp):
-    """Upload one complete backup and return the file_ids of its parts."""
     file_ids, total = [], 0
     pipeline = Pipeline(job)
     try:
@@ -350,7 +329,6 @@ def backup(job, stamp):
     log.info("%s uploaded, %d bytes in %d part(s)", job, total, len(file_ids))
     return file_ids
 
-
 # --- running ------------------------------------------------------------------
 
 def running_services():
@@ -360,9 +338,7 @@ def running_services():
         raise Failure(f"docker compose ps exited with {process.returncode}")
     return services
 
-
 def attempt(jobs):
-    """Back up the given jobs and post them together. Returns {job: error}."""
     errors, file_ids = {}, []
     stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
     try:
@@ -391,9 +367,7 @@ def attempt(jobs):
         log.error("%s failed: %s", job, text)
     return errors
 
-
 def run(jobs):
-    """Try until every job has succeeded or the retries are used up. Returns {job: error}."""
     errors = attempt(jobs)
     for delay in RETRY_DELAYS:
         if not errors:
@@ -410,17 +384,13 @@ def run(jobs):
             log.error("couldn't report it: %s", e)
     return errors
 
-
 def stack(*command, **options):
-    """Run docker compose for the databases."""
     return subprocess.Popen(["docker", "compose", *command], cwd=ROOT / "databases", **options)
-
 
 # --- restoring ---------------------------------------------------------------
 
 ARCHIVE = re.compile(r"(?P<name>.+)-(?P<stamp>\d{8}T\d{6}Z)(?P<ext>\..+)?\.zst\.age(\.(?P<part>\d{3,}))?")
 CREATE_DATABASE = re.compile(rb'CREATE DATABASE ("(?:[^"]|"")+"|\S+) ')
-
 
 class Archive:
     def __init__(self, directory, name, stamp, ext):
@@ -442,7 +412,6 @@ class Archive:
             raise Failure(f"{self.title}: part {', '.join(f'{n:03}' for n in sorted(missing))} is missing")
         return [self.parts[n] for n in sorted(self.parts)]
 
-
 def scan(directory):
     found = {}
     for path in directory.iterdir():
@@ -451,9 +420,7 @@ def scan(directory):
             found.setdefault(key, Archive(directory, *key)).parts[int(match["part"] or 1)] = path
     return found
 
-
 def find_archives(paths):
-    """The given archives, or the newest of each kind in a folder."""
     chosen = []
     for path in paths or [Path.cwd()]:
         if path.is_dir():
@@ -473,9 +440,7 @@ def find_archives(paths):
                 chosen.append(archive)
     return sorted(chosen, key=lambda a: JOBS.index(a.job) if a.job else len(JOBS))
 
-
 def decrypt(archive, key, consume):
-    """Pass the original content to consume(pipe), then make sure all of it was good."""
     steps = []
     try:
         pipe = subprocess.DEVNULL
@@ -498,9 +463,7 @@ def decrypt(archive, key, consume):
                 step.kill()
             step.wait()
 
-
 def check(archive):
-    """Returns a consumer that only reads, noting which databases a Postgres dump replaces."""
     def consume(pipe):
         if archive.job != "postgres":
             while pipe.read(BLOCK):
@@ -516,9 +479,7 @@ def check(archive):
                 archive.databases.append(match[1])
     return consume
 
-
 def into(process, name, before=b""):
-    """Returns a consumer that feeds a process."""
     def consume(pipe):
         try:
             with process.stdin as stdin:
@@ -532,16 +493,12 @@ def into(process, name, before=b""):
                 raise Failure(f"{name} exited with {process.returncode}")
     return consume
 
-
 def restore_files(archive, key, target):
     target.mkdir(parents=True, exist_ok=True)
     decrypt(archive, key, into(subprocess.Popen(
         ["tar", "-xp", "--numeric-owner", "-C", target], stdin=subprocess.PIPE), "tar"))
 
-
 def restore_postgres(archive, key):
-    # The dump only creates things, so what it contains has to go first. Connected to template1,
-    # even the postgres database can be replaced.
     drops = b"".join(b"DROP DATABASE IF EXISTS %s WITH (FORCE);\n" % name for name in [*archive.databases, b"postgres"])
     with tempfile.TemporaryFile() as messages:
         psql = stack("exec", "-T", "postgres", "sh", "-c", 'exec psql -X -q -U "$POSTGRES_USER" -d template1',
@@ -554,13 +511,11 @@ def restore_postgres(archive, key):
     if errors:
         raise Failure(f"psql reported {len(errors)} error(s):\n  " + "\n  ".join(errors[:20]))
 
-
 def restore_mongo(archive, key):
     decrypt(archive, key, into(stack(
         "exec", "-T", "mongo", "sh", "-c",
         'exec mongorestore --archive --drop -u "$MONGO_INITDB_ROOT_USERNAME" '
         '-p "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin', stdin=subprocess.PIPE), "mongorestore"))
-
 
 def save(archive, key, path):
     def consume(pipe):
@@ -569,9 +524,7 @@ def save(archive, key, path):
                 file.write(block)
     decrypt(archive, key, consume)
 
-
 def load_key(path):
-    """Path of the private key. A typed one is kept in memory only."""
     if path or Path("key.txt").is_file():
         path = Path(path or "key.txt").absolute()
         if not path.is_file():
@@ -580,7 +533,6 @@ def load_key(path):
     fd = os.memfd_create("key")
     os.write(fd, getpass.getpass("Private key (AGE-SECRET-KEY-1...): ").strip().encode() + b"\n")
     return f"/dev/fd/{fd}"
-
 
 def restore(args):
     archives, plan = find_archives(args.paths), []
@@ -624,7 +576,6 @@ def restore(args):
         action(archive, key, *arguments)
     log.info("restored %s", ", ".join(archive.title for archive in archives))
 
-
 # --- command line ------------------------------------------------------------
 
 def parse_backup(argv):
@@ -646,7 +597,6 @@ def parse_backup(argv):
                         help="encrypt and send this file instead, or as well if jobs are given; repeatable")
     return parser.parse_args(argv)
 
-
 def parse_restore(argv):
     parser = argparse.ArgumentParser(prog="backup.py restore", description="Restore downloaded archives. "
                                      "Everything is checked first, then you are asked before anything changes.")
@@ -659,7 +609,6 @@ def parse_restore(argv):
                         help="only unpack into this folder, without touching the databases")
     parser.add_argument("-y", "--yes", action="store_true", help="don't ask")
     return parser.parse_args(argv)
-
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -688,7 +637,6 @@ def main():
         need(key)
     wanted = args.jobs or ([] if args.file else JOBS)
     sys.exit(1 if run([job for job in JOBS if job in wanted] + list(dict.fromkeys(args.file))) else 0)
-
 
 if __name__ == "__main__":
     try:

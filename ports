@@ -1,8 +1,0 @@
-postgres 5432
-mongodb 27017
-frostbite 8000
-vaultwarden 8001
-grafana 8002
-nextcloud 8003
-pushgateway 8004
-telegram 8005

@@ -1,0 +1,2 @@
+kurigram[fast]==2.2.28
+aiohttp>=3.11,<4

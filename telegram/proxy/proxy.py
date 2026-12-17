@@ -66,7 +66,6 @@ verified: set[str] = set()
 logins: dict[str, asyncio.Task] = {}
 seen: OrderedDict[str, tuple[int, str]] = OrderedDict()  # file_unique_id -> (size, extension)
 
-
 def error(code, description, retry_after=None):
     body = {"ok": False, "error_code": code, "description": description}
     headers = {}
@@ -75,16 +74,13 @@ def error(code, description, retry_after=None):
         headers["Retry-After"] = str(retry_after)
     return web.json_response(body, status=code, headers=headers)
 
-
 class ApiError(Exception):
     def __init__(self, *args):
         self.response = error(*args)
 
-
 # --- file details ------------------------------------------------------------
 
 def extension(file):
-    """Best extension for a file object found in a Bot API reply."""
     ext = Path(file.get("file_name") or "").suffix
     if re.fullmatch(r"\.[A-Za-z0-9]{1,10}", ext):
         return ext
@@ -95,9 +91,7 @@ def extension(file):
     mime = file.get("mime_type") or ""
     return ".oga" if mime == "audio/ogg" else mimetypes.guess_extension(mime) or ""
 
-
 def remember_files(node):
-    """Note size and extension of every file mentioned in a reply passing through."""
     stack = [node]
     while stack:
         node = stack.pop()
@@ -112,9 +106,7 @@ def remember_files(node):
     while len(seen) > 50_000:
         seen.popitem(last=False)
 
-
 def unique_id(f):
-    """file_unique_id, computed the way TDLib does it."""
     if f.file_type not in PHOTO_TYPES:
         raw = struct.pack("<iq", 2, f.media_id)
     else:
@@ -133,13 +125,12 @@ def unique_id(f):
         raw = struct.pack("<iq", 1, f.media_id) + tail
     return base64.urlsafe_b64encode(rle_encode(raw)).decode().rstrip("=")
 
-
 def decode(file_id):
     try:
         f = FileId.decode(file_id)
         if f.file_type in FOLDERS:
             return f, unique_id(f)
-    except Exception:  # the decoder raises many kinds of error on malformed input
+    except Exception:
         pass
     raise ApiError(400, "Bad Request: invalid file_id")
 
@@ -147,7 +138,6 @@ def decode(file_id):
 # --- Telegram connection -----------------------------------------------------
 
 async def verify(token):
-    """Ask the real server once per token, so bad ones get its own error reply."""
     if ALLOWED_BOTS and token.split(":")[0] not in ALLOWED_BOTS:
         raise ApiError(401, "Unauthorized")
     if token in verified:
@@ -157,7 +147,6 @@ async def verify(token):
     if not reply.get("ok"):
         raise ApiError(reply.get("error_code", 502), reply.get("description", "Bad Gateway"))
     verified.add(token)
-
 
 async def login(token):
     name = f"{token.split(':')[0]}_{hashlib.sha256(token.encode()).hexdigest()[:16]}"
@@ -171,9 +160,7 @@ async def login(token):
     log.warning("bot %s connected", token.split(":")[0])
     return client
 
-
 def start_login(token):
-    """Begin logging in, or join the login already running for this bot."""
     task = logins.get(token)
     if task is None:
         task = logins[token] = asyncio.create_task(login(token))
@@ -184,9 +171,7 @@ def start_login(token):
         task.add_done_callback(done)
     return task
 
-
 async def forget(token):
-    """Telegram revoked this login: drop it so the next request starts afresh."""
     verified.discard(token)
     task = logins.pop(token, None)
     if task and task.done() and not task.exception():
@@ -197,27 +182,22 @@ async def forget(token):
             log.warning("closing revoked session: %s", type(e).__name__)
         (SESSIONS / f"{client.name}.session").unlink(missing_ok=True)
 
-
 # --- streamed uploads --------------------------------------------------------
 
 async def pieces(part):
-    """Cut a file field into pieces, as (data, is_last)."""
     buffer = bytearray()
     while chunk := await part.read_chunk(64 * 1024):
         buffer += chunk
-        while len(buffer) > PIECE:  # strictly more, so the last piece is never empty
+        while len(buffer) > PIECE:
             yield bytes(buffer[:PIECE]), False
             del buffer[:PIECE]
     yield bytes(buffer), True
 
-
 async def upload(client, part):
-    """Pass a file field on to Telegram while it is still arriving."""
     session = await client.get_session(await client.storage.dc_id(), is_media=True)
     upload_id, count, pending = client.rnd_id(), 0, set()
 
     async def save(index, total, data):
-        # Failed pieces are retried inside invoke().
         await session.invoke(raw.functions.upload.SaveBigFilePart(
             file_id=upload_id, file_part=index, file_total_parts=total, bytes=data,
         ), timeout=60, sleep_threshold=60)
@@ -236,7 +216,6 @@ async def upload(client, part):
                     raise ApiError(400, "Bad Request: file must be non-empty")
                 if count == MAX_PIECES:
                     raise ApiError(413, "Request Entity Too Large")
-                # The size isn't known until the end, so only the last piece carries the total.
                 await drain(0 if last else PARALLEL - 1)
                 pending.add(asyncio.create_task(save(count, count + 1 if last else -1, data)))
                 count += 1
@@ -246,7 +225,6 @@ async def upload(client, part):
             task.cancel()
     return raw.types.InputFileBig(id=upload_id, parts=count, name=part.filename)
 
-
 async def find_chat(client, chat_id):
     if not chat_id:
         raise ApiError(400, "Bad Request: chat_id is empty")
@@ -255,9 +233,7 @@ async def find_chat(client, chat_id):
     except (BadRequest, KeyError, ValueError):
         raise ApiError(400, "Bad Request: chat not found") from None
 
-
 async def receive_document(request, token):
-    """Stream the document of a multipart request; returns its fields with a file_id instead."""
     await verify(token)
     client = await asyncio.shield(start_login(token))
     fields = dict(request.query)
@@ -277,7 +253,7 @@ async def receive_document(request, token):
                     image.name = part.filename
                     thumb = await client.save_file(image)
                 elif document is None:
-                    if "chat_id" in fields:  # fail before the transfer if possible
+                    if "chat_id" in fields:
                         peer = await find_chat(client, fields["chat_id"])
                     name = part.filename
                     mime = part.headers.get("Content-Type")
@@ -306,7 +282,6 @@ async def receive_document(request, token):
         raise ApiError(400, f"Bad Request: {e.ID}") from None
     return fields
 
-
 async def upload_document(request, token):
     if request.content_type != "multipart/form-data":
         return error(400, "Bad Request: multipart/form-data expected")
@@ -315,11 +290,8 @@ async def upload_document(request, token):
         return error(400, "Bad Request: there is no document in the request")
     return web.json_response({"ok": True, "result": {"file_id": file_id}})
 
-
 async def send_document(request, token):
     fields = await receive_document(request, token)
-    # The real server does the sending, so every option and the reply work as usual.
-    # A rate limit is waited out here: failing now would waste the whole upload.
     for attempt in range(5):
         response = await relay("POST", f"/bot{token}/sendDocument", data=fields)
         wait = int(response.headers.get("Retry-After", 0)) if response.status == 429 else 0
@@ -328,12 +300,11 @@ async def send_document(request, token):
         await asyncio.sleep(wait)
     return response
 
-
 # --- handlers ----------------------------------------------------------------
 
 async def get_file(request, token):
     await verify(token)
-    start_login(token)  # connect in the background, ready for the download
+    start_login(token)
     args = dict(request.query)
     if request.can_read_body:
         if request.content_type == "application/json":
@@ -354,10 +325,8 @@ async def get_file(request, token):
     result = {"file_id": file_id, "file_unique_id": unique}
     if size:
         result["file_size"] = size
-    # The path carries all a download needs, so links survive a restart.
     result["file_path"] = f"{folder}/file_{size}_{file_id}{ext or default_ext}"
     return web.json_response({"ok": True, "result": result})
-
 
 async def download(request):
     token = request.match_info["token"]
@@ -367,7 +336,6 @@ async def download(request):
     size, file_id = int(match[1]), match[2]
     decode(file_id)
 
-    # Strictly sequential: there is no stored copy to jump around in.
     if request.headers.get("Range", "bytes=0-").replace(" ", "") != "bytes=0-":
         response = error(416, "Range Not Satisfiable: file is streamed from the start only")
         response.headers["Accept-Ranges"] = "none"
@@ -379,7 +347,7 @@ async def download(request):
     response = web.StreamResponse(headers={
         "Content-Type": "application/octet-stream",
         "Accept-Ranges": "none",
-        "X-Accel-Buffering": "no",  # stops nginx from spooling the stream to disk
+        "X-Accel-Buffering": "no"
     })
     if size:
         response.content_length = size
@@ -387,14 +355,14 @@ async def download(request):
         await response.prepare(request)
         return response
 
-    limit = -(-size // CHUNK)  # 0 means until the end
+    limit = -(-size // CHUNK)
     sent = 0
     try:
         async with aclosing(client.stream_media(file_id, limit=limit)) as chunks:
             async for chunk in chunks:
-                if not response.prepared:  # first piece arrived, so the file exists
+                if not response.prepared:
                     await response.prepare(request)
-                await response.write(chunk)  # waits while the reader is slow
+                await response.write(chunk)
                 sent += len(chunk)
     except (RPCError, OSError, TimeoutError) as e:
         if isinstance(e, Unauthorized):
@@ -411,20 +379,16 @@ async def download(request):
     await response.write_eof()
     return response
 
-
 def abort(request, response):
-    """Cut the connection, so a partial file can't pass for a complete one."""
     if request.transport:
         request.transport.abort()
     return response
-
 
 async def forward(request):
     headers = {k: v for k, v in request.headers.items() if k.lower() not in HOP_HEADERS}
     headers["Accept-Encoding"] = "identity"
     body = request.content if request.can_read_body else None
     return await relay(request.method, request.raw_path, body, headers)
-
 
 async def relay(verb, path, data, headers=None):
     async with http.request(verb, UPSTREAM + path, headers=headers,
@@ -436,7 +400,6 @@ async def relay(verb, path, data, headers=None):
             pass
         keep = {k: v for k, v in r.headers.items() if k in ("Content-Type", "Retry-After")}
         return web.Response(status=r.status, body=payload, headers=keep)
-
 
 async def method(request):
     if request.match_info["method"].lower() == "getfile":
@@ -450,7 +413,6 @@ async def method(request):
     if request.match_info["method"].lower() == "uploaddocument":
         return await upload_document(request, request.match_info["token"])
     return await forward(request)
-
 
 @web.middleware
 async def errors(request, handler):
@@ -471,7 +433,6 @@ async def errors(request, handler):
         log.warning("gateway error: %s", type(e).__name__)
         return error(502, "Bad Gateway")
 
-
 async def lifespan(app):
     global http
     http = ClientSession(timeout=ClientTimeout(total=None, sock_connect=15))
@@ -481,14 +442,12 @@ async def lifespan(app):
             await task.result().stop()
     await http.close()
 
-
 def make_app():
     app = web.Application(middlewares=[errors])
     app.cleanup_ctx.append(lifespan)
     app.router.add_get(r"/file/bot{token:\d+:[A-Za-z0-9_-]+}/{path:.+}", download)
     app.router.add_route("*", r"/bot{token:\d+:[A-Za-z0-9_-]+}/{method:.+}", method)
     return app
-
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(message)s")
