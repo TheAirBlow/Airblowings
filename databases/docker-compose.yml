@@ -2,7 +2,7 @@ name: shared-db
 
 services:
   postgres:
-    image: postgres:17
+    image: postgres:17@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${PG_ADMIN_USER}
@@ -19,7 +19,7 @@ services:
       retries: 5
 
   mongo:
-    image: mongo:8
+    image: mongo:8@sha256:34be06c7f5c32c92e765027e9a06b6dd7765906e724a809e3e988155695bf236
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_ADMIN_USER}

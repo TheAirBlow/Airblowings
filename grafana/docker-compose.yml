@@ -2,11 +2,11 @@ name: grafana
 
 services:
   wait-for-db:
-    image: postgres:17
+    image: postgres:17@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
     entrypoint: ["sh", "-c", "until pg_isready -h host -p 5432; do sleep 1; done"]
     extra_hosts: ["host:host-gateway"]
   main:
-    image: grafana/grafana-oss:latest
+    image: grafana/grafana-oss:13.0.2@sha256:5dad0df181cb644a14e13617b913b261a54f7d4fd4510721dba420929f35bea2
     restart: unless-stopped
     ports:
       - "8002:3000"

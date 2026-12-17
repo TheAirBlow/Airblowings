@@ -2,7 +2,7 @@ name: monitoring
 
 services:
   prometheus:
-    image: prom/prometheus
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     restart: unless-stopped
     command:
       - --config.file=/etc/prometheus/prometheus.yml
@@ -23,7 +23,7 @@ services:
       - ./data/prometheus:/prometheus
 
   alertmanager:
-    image: prom/alertmanager
+    image: prom/alertmanager:v0.35.1@sha256:4e3d029e69c7f61dd53a2b31a3dc427a2b81736cffca185c0854075e07969e36
     restart: unless-stopped
     environment:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
@@ -44,7 +44,7 @@ services:
     extra_hosts: ["host:host-gateway"]
 
   pushgateway:
-    image: prom/pushgateway
+    image: prom/pushgateway:v1.11.5@sha256:bf6442633f6129d3e3f9861fa14c77bc012d74b33a1dd213d7b458b89ce3cc5d
     restart: unless-stopped
     command:
       - --persistence.file=/data/pushgateway.data
@@ -57,7 +57,7 @@ services:
       - ./pushgateway-web.yml:/etc/pushgateway/web.yml:ro
 
   postgres-exporter:
-    image: quay.io/prometheuscommunity/postgres-exporter
+    image: quay.io/prometheuscommunity/postgres-exporter:v0.21.1@sha256:a88794758ad461c75f3825b51cde4bde730bdff04b3b24d00efe14217e41f615
     restart: unless-stopped
     environment:
       DATA_SOURCE_URI: "host:5432/postgres?sslmode=disable"
@@ -66,7 +66,7 @@ services:
     extra_hosts: ["host:host-gateway"]
 
   mongodb-exporter:
-    image: percona/mongodb_exporter:0.40
+    image: percona/mongodb_exporter:0.40@sha256:d66daa6aff0513860d1577cee3b55ab82fde43394f8319d7b4674411b9153cce
     restart: unless-stopped
     command:
       - --mongodb.uri=mongodb://exporter:${DATABASE_PASSWORD_MONGO}@host:27017/admin
@@ -74,7 +74,7 @@ services:
     extra_hosts: ["host:host-gateway"]
 
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    image: gcr.io/cadvisor/cadvisor:v0.49.1@sha256:3cde6faf0791ebf7b41d6f8ae7145466fed712ea6f252c935294d2608b1af388
     restart: unless-stopped
     privileged: true
     command:
@@ -90,7 +90,7 @@ services:
       - /dev/disk/:/dev/disk:ro
 
   node-exporter:
-    image: prom/node-exporter
+    image: prom/node-exporter:v1.13.1@sha256:7296504d4ada44b7d7ab4431e27e9f9900d8488f8d55842f4b12ae2704e16dfe
     restart: unless-stopped
     pid: host
     command:
@@ -99,7 +99,7 @@ services:
       - /:/host:ro,rslave
 
   blackbox-exporter:
-    image: prom/blackbox-exporter
+    image: prom/blackbox-exporter:v0.30.0@sha256:a4b19cef2800d1ab47dd77f7feb9cd9295d45419b0354339f45c912358b5286e
     restart: unless-stopped
     command:
       - --config.file=/etc/blackbox/blackbox.yml

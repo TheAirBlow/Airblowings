@@ -57,6 +57,13 @@ Docker Compose stacks for my self-hosted infrastructure. Each folder is its own 
 
 Grant specs look like `<db>.<table>:<user>:<level>`, where the table can be `*` for the whole database and the level is `ro`, `rw`, `owner` or `none` (revoke). Missing users and databases are created, and a generated password is printed once along with ready-made connection URLs. Run `./dbctl -h` for the full list.
 
+## Updates
+Every image is pinned as `tag@sha256:digest`, including the `FROM` lines of the Dockerfiles in this repository. [Renovate](renovate.json) opens the bumps and waits 7 days after an upstream release before it merges one. The frostbite stack and the submodule checkouts are left alone, update those by hand.
+
+- Minor, patch and digest bumps merge themselves after the wait.
+- Major bumps, the databases and Nextcloud stay as pull requests for you to merge.
+- ghcr.io, quay.io and gcr.io publish no tag timestamps, so the wait cannot apply to them.
+
 ## Caddy
 The Caddyfile and site snippets live in `caddy/conf`, which is git-ignored. Build the image and reload after changes:
 

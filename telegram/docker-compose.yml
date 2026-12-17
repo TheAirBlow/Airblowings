@@ -15,7 +15,7 @@ services:
     read_only: true
     cap_drop: [ALL]
   bot-api:
-    image: ghcr.io/gramiojs/telegram-bot-api:latest
+    image: ghcr.io/gramiojs/telegram-bot-api:latest@sha256:52007179d9710390a2d72f22b3048d93e9889551a49fa113e3da8bccc4cc4009
     restart: unless-stopped
     volumes:
      - ./data/bot-api:/var/lib/telegram-bot-api

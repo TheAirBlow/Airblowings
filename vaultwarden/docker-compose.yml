@@ -2,14 +2,14 @@ name: vaultwarden
 
 services:
   wait-for-db:
-    image: postgres:17
+    image: postgres:17@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
     entrypoint: ["sh", "-c", "until pg_isready -h host -p 5432; do sleep 1; done"]
     extra_hosts: ["host:host-gateway"]
   main:
     depends_on:
       wait-for-db:
         condition: service_completed_successfully
-    image: vaultwarden/server:latest-alpine
+    image: vaultwarden/server:1.37.5-alpine@sha256:bbe684a02d6b0db54256ff88eac9754f4519284a7b26314afc241fd7d0918191
     restart: unless-stopped
     ports:
      - "8001:80"

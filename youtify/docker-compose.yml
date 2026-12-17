@@ -2,7 +2,7 @@ name: youtify
 
 services:
   wait-for-db:
-    image: postgres:17
+    image: postgres:17@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
     entrypoint: ["sh", "-c", "until pg_isready -h host -p 5432; do sleep 1; done"]
     extra_hosts: ["host:host-gateway"]
   main:
