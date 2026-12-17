@@ -8,14 +8,14 @@ if [ ! -x "$python" ]; then
 fi
 exec "$python" "$(readlink -f "$0")" "$@"
 """
-"""Rewrites the Cloudflare-only snippet from Cloudflare's published ranges and reloads Caddy."""
+"""Rewrites the Cloudflare snippets from Cloudflare's published ranges and reloads Caddy."""
 import ipaddress
 import subprocess
 import urllib.request
 from pathlib import Path
 
 BASE = Path(__file__).resolve().parent
-OUT = BASE / "conf" / "cloudflare_ips.caddy"
+CONF = BASE / "conf"
 URLS = ("https://www.cloudflare.com/ips-v4", "https://www.cloudflare.com/ips-v6")
 USER_AGENT = "caddy-refresh/1.0"
 ALWAYS = ["127.0.0.1/32", "::1/128"]
@@ -29,19 +29,26 @@ for network in ranges:
     ipaddress.ip_network(network)
 if len(ranges) < 10:
     raise SystemExit(f"suspiciously few ranges: {len(ranges)}")
-ranges += ALWAYS
 
-body = (
-    "(cloudflare_only) {\n"
-    f"    @not_cloudflare not remote_ip {' '.join(ranges)}\n"
-    '    respond @not_cloudflare "This site is only reachable through Cloudflare" 403\n'
-    "}\n"
-)
-if OUT.exists() and OUT.read_text() == body:
-    raise SystemExit(0)
+files = {
+    "cloudflare_trusted.caddy": f"trusted_proxies static {' '.join(ranges)}\n",
+    "cloudflare_ips.caddy": (
+        "(cloudflare_only) {\n"
+        f"    @not_cloudflare not remote_ip {' '.join(ranges + ALWAYS)}\n"
+        '    respond @not_cloudflare "This site is only reachable through Cloudflare" 403\n'
+        "}\n"
+    ),
+}
 
-tmp = OUT.with_name(OUT.name + ".tmp")
-tmp.write_text(body)
-tmp.replace(OUT)
+changed = False
+for name, body in files.items():
+    path = CONF / name
+    if path.exists() and path.read_text() == body:
+        continue
+    tmp = path.with_name(name + ".tmp")
+    tmp.write_text(body)
+    tmp.replace(path)
+    changed = True
 
-subprocess.run([BASE / "reload"], cwd=BASE, check=True)
+if changed:
+    subprocess.run([BASE / "reload"], cwd=BASE, check=True)

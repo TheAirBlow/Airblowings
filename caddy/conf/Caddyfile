@@ -1,13 +1,9 @@
 {
-    email theairblow@gmail.com
+    email {env.ACME_EMAIL}
     acme_dns cloudflare {env.CLOUDFLARE_API_TOKEN}
 
     servers {
-        trusted_proxies cloudflare {
-            interval 12h
-            timeout 15s
-        }
-
+        import /etc/caddy/cloudflare_trusted.caddy
         client_ip_headers CF-Connecting-IP
 
         protocols h1 h2

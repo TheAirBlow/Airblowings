@@ -5,6 +5,7 @@ services:
     network_mode: host
     environment:
       - CLOUDFLARE_API_TOKEN=${CLOUDFLARE_API_TOKEN}
+      - ACME_EMAIL=${ACME_EMAIL}
     volumes:
       - ./conf:/etc/caddy:ro
       - ./data:/data

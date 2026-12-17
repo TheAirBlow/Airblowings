@@ -2,5 +2,6 @@ config/
 html/
 .state.json
 vpn.caddy
+cloudflare_trusted.caddy
 cloudflare_ips.caddy
 caddy.json

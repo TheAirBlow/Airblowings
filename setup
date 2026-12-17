@@ -4,6 +4,5 @@ set -e
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd)"
 
 [ -d "$DIR/.venv" ] || python3 -m venv "$DIR/.venv"
-"$DIR/.venv/bin/pip" install --quiet --upgrade pip
-"$DIR/.venv/bin/pip" install --quiet -r "$DIR/requirements.txt"
-echo "ready: $DIR/.venv"
+"$DIR/.venv/bin/pip" install --upgrade pip
+"$DIR/.venv/bin/pip" install -r "$DIR/requirements.txt"
