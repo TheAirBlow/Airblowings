@@ -1,0 +1,195 @@
+groups:
+  - name: services
+    rules:
+      - alert: ServiceDown
+        expr: probe_success == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.icon }} {{ $labels.service }} is down"
+          description: "The probe of {{ $labels.instance }} has been failing for over 2 minutes."
+
+      - alert: ServiceSlow
+        expr: probe_duration_seconds{job="blackbox-http"} > 3
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.icon }} {{ $labels.service }} is slow"
+          description: "{{ $labels.instance }} answers in {{ $value | humanizeDuration }}."
+
+      - alert: ContainerGone
+        expr: |
+          count by (container_label_com_docker_compose_project, container_label_com_docker_compose_service)
+            (last_over_time(container_last_seen{container_label_com_docker_compose_service!~"|wait-for-db"}[1d]))
+          unless
+          count by (container_label_com_docker_compose_project, container_label_com_docker_compose_service)
+            (container_last_seen{container_label_com_docker_compose_service!~"|wait-for-db"})
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "🐳 {{ $labels.container_label_com_docker_compose_project }}: {{ $labels.container_label_com_docker_compose_service }} is not running"
+          description: "The container disappeared from cAdvisor. It stays flagged for a day or until it comes back."
+
+      - alert: ContainerRestarting
+        expr: changes(container_start_time_seconds{container_label_com_docker_compose_service!=""}[15m]) >= 3
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "🔁 {{ $labels.container_label_com_docker_compose_project }}: {{ $labels.container_label_com_docker_compose_service }} is crash-looping"
+          description: "Restarted {{ $value | printf \"%.0f\" }} times in 15 minutes."
+
+      - alert: ContainerOomKilled
+        expr: increase(container_oom_events_total{container_label_com_docker_compose_service!=""}[10m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "💥 {{ $labels.container_label_com_docker_compose_project }}: {{ $labels.container_label_com_docker_compose_service }} ran out of memory"
+          description: "The kernel OOM-killed a process in this container."
+
+      - alert: ContainerMemoryNearLimit
+        expr: |
+          container_memory_working_set_bytes{container_label_com_docker_compose_service!=""}
+          / (container_spec_memory_limit_bytes{container_label_com_docker_compose_service!=""} > 0) > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "🧠 {{ $labels.container_label_com_docker_compose_project }}: {{ $labels.container_label_com_docker_compose_service }} uses {{ $value | humanizePercentage }} of its memory limit"
+          description: "Working set is {{ with query (printf `container_memory_working_set_bytes{id=\"%s\"}` $labels.id) }}{{ . | first | value | humanize1024 }}B{{ end }}."
+
+  - name: postgres
+    rules:
+      - alert: PostgresDown
+        expr: pg_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "🐘 PostgreSQL is down"
+          description: "The exporter cannot reach the database."
+
+      - alert: PostgresConnectionsHigh
+        expr: sum(pg_stat_activity_count) / max(pg_settings_max_connections) > 0.8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "🐘 PostgreSQL uses {{ $value | humanizePercentage }} of its connections"
+          description: |-
+            {{ with query `sum(pg_stat_activity_count)` }}{{ . | first | value | printf "%.0f" }}{{ end }} of {{ with query `max(pg_settings_max_connections)` }}{{ . | first | value | printf "%.0f" }}{{ end }} connections in use.
+            Busiest database: {{ range query `topk(1, sum by (datname) (pg_stat_activity_count))` }}{{ .Labels.datname }} ({{ .Value | printf "%.0f" }}){{ end }}.
+
+      - alert: PostgresDeadlocks
+        expr: sum by (datname) (increase(pg_stat_database_deadlocks[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "🐘 PostgreSQL: deadlocks in {{ $labels.datname }}"
+          description: "{{ $value | printf \"%.0f\" }} deadlocks in the last 15 minutes."
+
+      - alert: PostgresLongTransaction
+        expr: max(pg_stat_activity_max_tx_duration{state=~"active|idle in transaction"}) > 1800
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "🐘 PostgreSQL has a transaction open for {{ $value | humanizeDuration }}"
+          description: "Long transactions block vacuum and can hold locks."
+
+  - name: mongo
+    rules:
+      - alert: MongoDown
+        expr: mongodb_up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "🍃 MongoDB is down"
+          description: "The exporter cannot reach the database."
+
+      - alert: MongoConnectionsHigh
+        expr: |
+          mongodb_connections{state="current"}
+          / (mongodb_connections{state="current"} + mongodb_connections{state="available"}) > 0.8
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "🍃 MongoDB uses {{ $value | humanizePercentage }} of its connections"
+          description: "{{ with query `mongodb_connections{state=\"current\"}` }}{{ . | first | value | printf \"%.0f\" }}{{ end }} connections open."
+
+  - name: monitoring
+    rules:
+      - alert: ScrapeTargetDown
+        expr: up{job!~"blackbox.*"} == 0
+        for: 3m
+        labels:
+          severity: warning
+        annotations:
+          summary: "📈 Monitoring: {{ $labels.job }} cannot be scraped"
+          description: "{{ $labels.instance }} has not answered Prometheus for 3 minutes."
+
+      - alert: PrometheusRuleFailures
+        expr: increase(prometheus_rule_evaluation_failures_total[10m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "📈 Prometheus rules are failing to evaluate"
+          description: "{{ $value | printf \"%.0f\" }} failures in 10 minutes."
+
+  - name: host
+    rules:
+      - alert: HostRebooted
+        expr: time() - node_boot_time_seconds < 600
+        labels:
+          severity: warning
+        annotations:
+          summary: "🔄 Host rebooted"
+          description: "Up for only {{ $value | humanizeDuration }}."
+
+      - alert: HighCpu
+        expr: 100 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100 > 90
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "🔥 Host CPU at {{ $value | printf \"%.0f\" }}%"
+          description: |-
+            Busiest container: {{ range query `topk(1, sum by (container_label_com_docker_compose_project, container_label_com_docker_compose_service) (rate(container_cpu_usage_seconds_total{container_label_com_docker_compose_service!=""}[5m])))` }}{{ .Labels.container_label_com_docker_compose_project }}/{{ .Labels.container_label_com_docker_compose_service }} ({{ .Value | printf "%.1f" }} cores){{ end }}.
+
+      - alert: HighMemory
+        expr: (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100 > 90
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "🧠 Host memory at {{ $value | printf \"%.0f\" }}%"
+          description: |-
+            Available: {{ with query `node_memory_MemAvailable_bytes` }}{{ . | first | value | humanize1024 }}B{{ end }} of {{ with query `node_memory_MemTotal_bytes` }}{{ . | first | value | humanize1024 }}B{{ end }}.
+            Biggest container: {{ range query `topk(1, sum by (container_label_com_docker_compose_project, container_label_com_docker_compose_service) (container_memory_working_set_bytes{container_label_com_docker_compose_service!=""}))` }}{{ .Labels.container_label_com_docker_compose_project }}/{{ .Labels.container_label_com_docker_compose_service }} ({{ .Value | humanize1024 }}B){{ end }}.
+
+      - alert: DiskAlmostFull
+        expr: |
+          node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"}
+          / node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|ramfs"} < 0.1
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "💾 {{ $labels.mountpoint }} has {{ $value | humanizePercentage }} free"
+          description: "{{ with query (printf `node_filesystem_avail_bytes{mountpoint=\"%s\"}` $labels.mountpoint) }}{{ . | first | value | humanize1024 }}B{{ end }} left."
+
+      - alert: DiskFillingUp
+        expr: |
+          predict_linear(node_filesystem_avail_bytes{mountpoint="/"}[6h], 24 * 3600) < 0
+          and node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 0.4
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "💾 Root will run out of space within a day"
+          description: "At the current rate of the last 6 hours the disk is going to fill up in under 24 hours."

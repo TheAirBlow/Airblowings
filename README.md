@@ -10,7 +10,7 @@ Docker Compose stacks for my self-hosted infrastructure. Each folder is its own 
 | [vaultwarden](vaultwarden/docker-compose.yml) | Vaultwarden on PostgreSQL, plus a notifier for emergency access alerts | 8001 |
 | [grafana](grafana/docker-compose.yml) | Grafana on PostgreSQL, Prometheus provisioned as a data source | 8002 |
 | [nextcloud](nextcloud/docker-compose.yaml) | Nextcloud with SQLite used as a cloak for VPN infra | 8003 |
-| [monitoring](monitoring/docker-compose.yml) | Prometheus, Pushgateway, and various exporters | 8004 (Pushgateway) |
+| [monitoring](monitoring/docker-compose.yml) | Prometheus, Alertmanager, Pushgateway, and various exporters | 8004 (Pushgateway) |
 | [telegram](telegram/docker-compose.yml) | Local Telegram Bot API server and a streaming proxy in front of it | 8005 |
 | [peaksync](peaksync/docker-compose.yml) | [PeakSync](https://github.com/theairblow/PeakSync) YouTube Music bot | none |
 | [youtify](youtify/docker-compose.yml) | [YouTify](https://github.com/TheAirBlow/YouTify) Discord bot | none |
@@ -94,6 +94,17 @@ Failed jobs are retried after 5 minutes, 15 minutes and an hour, then reported i
 ```
 0 0 * * * root /opt/docker/backup/backup 2>&1 | logger -t backup
 ```
+
+## Alerts
+Prometheus evaluates [rules.yml](monitoring/rules.yml) (service probes, containers, PostgreSQL, MongoDB, the monitoring stack itself and the host) and sends firing alerts to Alertmanager, which posts them to Telegram through the local Bot API proxy ([alertmanager.yml](monitoring/alertmanager.yml)). Before starting it, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` in `monitoring/.env`. Reload after editing rules or the receiver:
+
+```bash
+cd monitoring && docker compose up -d alertmanager
+docker compose kill -s HUP prometheus alertmanager
+```
+
+## Pushgateway auth
+Users are managed by hand in `monitoring/pushgateway-web.yml`, which is git-ignored and holds bcrypt hashes in Pushgateway's `basic_auth_users` format. Prometheus logs in as `prometheus`, so that user needs an entry, and `PUSHGATEWAY_PASSWORD` in `monitoring/.env` must be its plaintext password.
 
 ## Telegram Bot API proxy
 The [proxy](telegram/proxy/proxy.py) sits in front of the local Bot API server and streams file downloads and large uploads instead of storing them. It also adds `uploadDocument`, which uploads a file and returns its `file_id` without posting it. The backup script and the Vaultwarden notifier both talk to it on port 8005. It needs `TELEGRAM_API_ID` and `TELEGRAM_API_HASH` in `telegram/.env`.

@@ -1,11 +1,25 @@
 global:
   scrape_interval: 30s
 
+rule_files:
+  - /etc/prometheus/rules.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets:
+            - alertmanager:9093
+
 scrape_configs:
   - job_name: prometheus
     static_configs:
       - targets:
           - localhost:9090
+
+  - job_name: alertmanager
+    static_configs:
+      - targets:
+          - alertmanager:9093
 
   - job_name: postgres
     static_configs:
@@ -31,7 +45,7 @@ scrape_configs:
     honor_labels: true
     basic_auth:
       username: prometheus
-      password_file: /etc/prometheus/pushgateway_password
+      password_file: /tmp/pushgateway_password
     static_configs:
       - targets:
           - pushgateway:9091
@@ -48,12 +62,30 @@ scrape_configs:
       module:
         - http_2xx
     static_configs:
-      - targets:
-          - http://host:8002/api/health
-    relabel_configs:
+      - targets: [http://host:8002/api/health]
+        labels: {service: Grafana, icon: "📊"}
+      - targets: [http://host:8001/alive]
+        labels: {service: Vaultwarden, icon: "🔐"}
+      - targets: [http://host:8003/status.php]
+        labels: {service: Nextcloud, icon: "☁️"}
+    relabel_configs: &blackbox_relabel
       - source_labels: [__address__]
         target_label: __param_target
       - source_labels: [__param_target]
         target_label: instance
       - target_label: __address__
         replacement: blackbox-exporter:9115
+
+  - job_name: blackbox-tcp
+    metrics_path: /probe
+    params:
+      module:
+        - tcp_connect
+    static_configs:
+      - targets: [host:443]
+        labels: {service: Caddy, icon: "🌍"}
+      - targets: [host:8000]
+        labels: {service: Frostbite, icon: "🛡"}
+      - targets: [host:8005]
+        labels: {service: Telegram Bot API, icon: "🤖"}
+    relabel_configs: *blackbox_relabel

@@ -10,10 +10,38 @@ services:
       - --storage.tsdb.retention.time=30d
       - --enable-feature=created-timestamp-zero-ingestion
     networks: [default, frostbite]
+    environment:
+      PUSHGATEWAY_PASSWORD: ${PUSHGATEWAY_PASSWORD}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - printf %s "$$PUSHGATEWAY_PASSWORD" > /tmp/pushgateway_password && exec /bin/prometheus "$$@"
+      - --
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./rules.yml:/etc/prometheus/rules.yml:ro
       - ./data/prometheus:/prometheus
-      - ./pushgateway_password:/etc/prometheus/pushgateway_password:ro
+
+  alertmanager:
+    image: prom/alertmanager
+    restart: unless-stopped
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        sed -e "s|__TELEGRAM_BOT_TOKEN__|$$TELEGRAM_BOT_TOKEN|" -e "s|__TELEGRAM_CHAT_ID__|$$TELEGRAM_CHAT_ID|"
+        /etc/alertmanager/alertmanager.yml > /tmp/alertmanager.yml && exec /bin/alertmanager "$$@"
+      - --
+    command:
+      - --config.file=/tmp/alertmanager.yml
+      - --storage.path=/alertmanager
+    volumes:
+      - ./alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./data/alertmanager:/alertmanager
+    extra_hosts: ["host:host-gateway"]
 
   pushgateway:
     image: prom/pushgateway
