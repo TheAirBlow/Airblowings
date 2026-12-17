@@ -22,6 +22,7 @@ services:
     volumes:
       - ./data:/var/lib/grafana
       - ./provisioning:/etc/grafana/provisioning:ro
+      - ./dashboards:/etc/grafana/dashboards:ro
     extra_hosts: ["host:host-gateway"]
     networks: [monitoring]
 
