@@ -54,7 +54,7 @@
         "spec": {
           "id": 2,
           "title": "Main",
-          "description": "Times switched to Main, all time. The sparkline shows the last hour",
+          "description": "Times switched to Main, all time",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -84,8 +84,7 @@
               ],
               "transformations": [],
               "queryOptions": {
-                "maxDataPoints": 1500,
-                "timeFrom": "1h"
+                "maxDataPoints": 1500
               }
             }
           },
@@ -108,7 +107,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -141,7 +140,7 @@
         "spec": {
           "id": 3,
           "title": "Safe",
-          "description": "Times switched to Safe, all time. The sparkline shows the last hour",
+          "description": "Times switched to Safe, all time",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -171,8 +170,7 @@
               ],
               "transformations": [],
               "queryOptions": {
-                "maxDataPoints": 1500,
-                "timeFrom": "1h"
+                "maxDataPoints": 1500
               }
             }
           },
@@ -195,7 +193,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -228,7 +226,7 @@
         "spec": {
           "id": 4,
           "title": "Total switches",
-          "description": "The sparkline shows the last hour",
+          "description": "",
           "links": [],
           "data": {
             "kind": "QueryGroup",
@@ -258,8 +256,7 @@
               ],
               "transformations": [],
               "queryOptions": {
-                "maxDataPoints": 1500,
-                "timeFrom": "1h"
+                "maxDataPoints": 1500
               }
             }
           },
@@ -282,7 +279,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -368,7 +365,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -983,8 +980,8 @@
                         },
                         "x": 0,
                         "y": 0,
-                        "width": 4,
-                        "height": 5
+                        "width": 9,
+                        "height": 4
                       }
                     },
                     {
@@ -994,10 +991,10 @@
                           "kind": "ElementReference",
                           "name": "panel-3"
                         },
-                        "x": 4,
+                        "x": 9,
                         "y": 0,
-                        "width": 4,
-                        "height": 5
+                        "width": 9,
+                        "height": 4
                       }
                     },
                     {
@@ -1007,10 +1004,10 @@
                           "kind": "ElementReference",
                           "name": "panel-4"
                         },
-                        "x": 8,
-                        "y": 0,
-                        "width": 4,
-                        "height": 5
+                        "x": 0,
+                        "y": 4,
+                        "width": 9,
+                        "height": 4
                       }
                     },
                     {
@@ -1020,10 +1017,10 @@
                           "kind": "ElementReference",
                           "name": "panel-5"
                         },
-                        "x": 12,
-                        "y": 0,
-                        "width": 4,
-                        "height": 5
+                        "x": 9,
+                        "y": 4,
+                        "width": 9,
+                        "height": 4
                       }
                     },
                     {
@@ -1033,10 +1030,10 @@
                           "kind": "ElementReference",
                           "name": "panel-6"
                         },
-                        "x": 16,
+                        "x": 18,
                         "y": 0,
-                        "width": 8,
-                        "height": 5
+                        "width": 6,
+                        "height": 8
                       }
                     }
                   ]

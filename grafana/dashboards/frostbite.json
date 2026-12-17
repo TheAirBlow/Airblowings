@@ -229,7 +229,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -334,7 +334,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -423,7 +423,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 24
                 }
               },
               "fieldConfig": {
@@ -506,7 +506,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -589,7 +589,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -672,7 +672,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -755,7 +755,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -841,7 +841,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -927,7 +927,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -1011,7 +1011,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -1097,7 +1097,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -1183,7 +1183,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -1900,8 +1900,8 @@
                 "minVizWidth": 8,
                 "sizing": "auto",
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 }
               },
               "fieldConfig": {
@@ -1992,7 +1992,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -2078,7 +2078,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -2164,7 +2164,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -2247,7 +2247,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -2330,7 +2330,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -2413,7 +2413,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -2499,8 +2499,8 @@
                 "minVizWidth": 8,
                 "sizing": "auto",
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 }
               },
               "fieldConfig": {
@@ -2858,8 +2858,8 @@
                 "minVizWidth": 8,
                 "sizing": "auto",
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 }
               },
               "fieldConfig": {
@@ -3189,8 +3189,8 @@
                 "minVizWidth": 8,
                 "sizing": "auto",
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 }
               },
               "fieldConfig": {
@@ -3553,7 +3553,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -3636,7 +3636,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -3719,7 +3719,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -3802,7 +3802,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -3885,7 +3885,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -3968,7 +3968,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -4657,7 +4657,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -4743,7 +4743,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -4829,7 +4829,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -4915,7 +4915,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -5001,7 +5001,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -5087,7 +5087,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -5278,8 +5278,8 @@
                 "minVizWidth": 8,
                 "sizing": "auto",
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 }
               },
               "fieldConfig": {
@@ -5366,8 +5366,8 @@
                 "minVizWidth": 8,
                 "sizing": "auto",
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 }
               },
               "fieldConfig": {
@@ -6476,8 +6476,8 @@
                 "minVizWidth": 8,
                 "sizing": "auto",
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 }
               },
               "fieldConfig": {
@@ -6497,7 +6497,8 @@
                     "mode": "fixed",
                     "fixedColor": "#7AA2F7"
                   },
-                  "noValue": "0"
+                  "noValue": "0",
+                  "displayName": "${__field.labels.owner}"
                 },
                 "overrides": []
               }
@@ -8589,8 +8590,8 @@
                 "minVizWidth": 8,
                 "sizing": "auto",
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 }
               },
               "fieldConfig": {
@@ -8833,8 +8834,8 @@
                 "minVizWidth": 8,
                 "sizing": "auto",
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 }
               },
               "fieldConfig": {
@@ -9111,7 +9112,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -9194,7 +9195,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -9278,7 +9279,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -9362,7 +9363,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -9445,7 +9446,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -9530,7 +9531,7 @@
                 "justifyMode": "auto",
                 "orientation": "auto",
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -11016,7 +11017,7 @@
                         "x": 0,
                         "y": 39,
                         "width": 12,
-                        "height": 10
+                        "height": 9
                       }
                     },
                     {
@@ -11029,7 +11030,7 @@
                         "x": 12,
                         "y": 39,
                         "width": 12,
-                        "height": 10
+                        "height": 9
                       }
                     }
                   ]
@@ -11251,7 +11252,7 @@
                         "x": 0,
                         "y": 36,
                         "width": 24,
-                        "height": 10
+                        "height": 6
                       }
                     },
                     {
@@ -11262,9 +11263,9 @@
                           "name": "panel-60"
                         },
                         "x": 0,
-                        "y": 46,
+                        "y": 42,
                         "width": 12,
-                        "height": 7
+                        "height": 8
                       }
                     },
                     {
@@ -11275,9 +11276,9 @@
                           "name": "panel-61"
                         },
                         "x": 12,
-                        "y": 46,
+                        "y": 42,
                         "width": 12,
-                        "height": 7
+                        "height": 8
                       }
                     }
                   ]
@@ -11317,7 +11318,7 @@
                         "x": 0,
                         "y": 7,
                         "width": 24,
-                        "height": 10
+                        "height": 8
                       }
                     },
                     {
@@ -11328,7 +11329,7 @@
                           "name": "panel-68"
                         },
                         "x": 0,
-                        "y": 17,
+                        "y": 15,
                         "width": 12,
                         "height": 8
                       }
@@ -11341,7 +11342,7 @@
                           "name": "panel-69"
                         },
                         "x": 12,
-                        "y": 17,
+                        "y": 15,
                         "width": 12,
                         "height": 8
                       }
@@ -11354,7 +11355,7 @@
                           "name": "panel-71"
                         },
                         "x": 0,
-                        "y": 25,
+                        "y": 23,
                         "width": 8,
                         "height": 8
                       }
@@ -11367,7 +11368,7 @@
                           "name": "panel-72"
                         },
                         "x": 8,
-                        "y": 25,
+                        "y": 23,
                         "width": 8,
                         "height": 8
                       }
@@ -11380,7 +11381,7 @@
                           "name": "panel-73"
                         },
                         "x": 16,
-                        "y": 25,
+                        "y": 23,
                         "width": 8,
                         "height": 8
                       }
@@ -11393,7 +11394,7 @@
                           "name": "panel-74"
                         },
                         "x": 0,
-                        "y": 33,
+                        "y": 31,
                         "width": 8,
                         "height": 8
                       }
@@ -11406,7 +11407,7 @@
                           "name": "panel-75"
                         },
                         "x": 8,
-                        "y": 33,
+                        "y": 31,
                         "width": 8,
                         "height": 8
                       }
@@ -11419,7 +11420,7 @@
                           "name": "panel-76"
                         },
                         "x": 16,
-                        "y": 33,
+                        "y": 31,
                         "width": 8,
                         "height": 8
                       }
@@ -11432,7 +11433,7 @@
                           "name": "panel-77"
                         },
                         "x": 0,
-                        "y": 41,
+                        "y": 39,
                         "width": 8,
                         "height": 8
                       }
@@ -11445,7 +11446,7 @@
                           "name": "panel-78"
                         },
                         "x": 8,
-                        "y": 41,
+                        "y": 39,
                         "width": 8,
                         "height": 8
                       }
@@ -11458,7 +11459,7 @@
                           "name": "panel-79"
                         },
                         "x": 16,
-                        "y": 41,
+                        "y": 39,
                         "width": 8,
                         "height": 8
                       }
@@ -11471,7 +11472,7 @@
                           "name": "panel-80"
                         },
                         "x": 0,
-                        "y": 49,
+                        "y": 47,
                         "width": 8,
                         "height": 8
                       }
@@ -11484,7 +11485,7 @@
                           "name": "panel-81"
                         },
                         "x": 8,
-                        "y": 49,
+                        "y": 47,
                         "width": 8,
                         "height": 8
                       }
@@ -11497,7 +11498,7 @@
                           "name": "panel-82"
                         },
                         "x": 16,
-                        "y": 49,
+                        "y": 47,
                         "width": 8,
                         "height": 8
                       }
@@ -11510,7 +11511,7 @@
                           "name": "panel-83"
                         },
                         "x": 0,
-                        "y": 57,
+                        "y": 55,
                         "width": 8,
                         "height": 8
                       }
@@ -11523,7 +11524,7 @@
                           "name": "panel-84"
                         },
                         "x": 8,
-                        "y": 57,
+                        "y": 55,
                         "width": 8,
                         "height": 8
                       }
@@ -11536,7 +11537,7 @@
                           "name": "panel-85"
                         },
                         "x": 16,
-                        "y": 57,
+                        "y": 55,
                         "width": 8,
                         "height": 8
                       }
@@ -11549,7 +11550,7 @@
                           "name": "panel-86"
                         },
                         "x": 0,
-                        "y": 65,
+                        "y": 63,
                         "width": 8,
                         "height": 8
                       }
@@ -11562,7 +11563,7 @@
                           "name": "panel-87"
                         },
                         "x": 8,
-                        "y": 65,
+                        "y": 63,
                         "width": 8,
                         "height": 8
                       }
@@ -11575,7 +11576,7 @@
                           "name": "panel-88"
                         },
                         "x": 16,
-                        "y": 65,
+                        "y": 63,
                         "width": 8,
                         "height": 8
                       }
@@ -11588,7 +11589,7 @@
                           "name": "panel-89"
                         },
                         "x": 0,
-                        "y": 73,
+                        "y": 71,
                         "width": 12,
                         "height": 8
                       }
@@ -11601,7 +11602,7 @@
                           "name": "panel-90"
                         },
                         "x": 12,
-                        "y": 73,
+                        "y": 71,
                         "width": 12,
                         "height": 8
                       }

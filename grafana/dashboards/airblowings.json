@@ -275,7 +275,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -369,7 +369,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -455,7 +455,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -541,7 +541,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -958,6 +958,9 @@
                   ],
                   "fields": "",
                   "values": false
+                },
+                "text": {
+                  "valueSize": 40
                 }
               },
               "fieldConfig": {
@@ -1044,6 +1047,9 @@
                   ],
                   "fields": "",
                   "values": false
+                },
+                "text": {
+                  "valueSize": 40
                 }
               },
               "fieldConfig": {
@@ -1130,6 +1136,9 @@
                   ],
                   "fields": "",
                   "values": false
+                },
+                "text": {
+                  "valueSize": 40
                 }
               },
               "fieldConfig": {
@@ -1216,6 +1225,9 @@
                   ],
                   "fields": "",
                   "values": false
+                },
+                "text": {
+                  "valueSize": 40
                 }
               },
               "fieldConfig": {
@@ -1308,8 +1320,8 @@
                   "values": false
                 },
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 },
                 "namePlacement": "left"
               },
@@ -2586,8 +2598,8 @@
                   "values": false
                 },
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 },
                 "namePlacement": "left"
               },
@@ -2673,8 +2685,8 @@
                   "values": false
                 },
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 },
                 "namePlacement": "left"
               },
@@ -2769,7 +2781,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -2848,6 +2860,9 @@
                   ],
                   "fields": "",
                   "values": false
+                },
+                "text": {
+                  "valueSize": 40
                 }
               },
               "fieldConfig": {
@@ -2934,6 +2949,9 @@
                   ],
                   "fields": "",
                   "values": false
+                },
+                "text": {
+                  "valueSize": 40
                 }
               },
               "fieldConfig": {
@@ -3027,7 +3045,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -3112,8 +3130,8 @@
                   "values": false
                 },
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 },
                 "namePlacement": "left"
               },
@@ -3845,7 +3863,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -3931,7 +3949,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -4017,7 +4035,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -4102,8 +4120,8 @@
                   "values": false
                 },
                 "text": {
-                  "titleSize": 14,
-                  "valueSize": 18
+                  "titleSize": 16,
+                  "valueSize": 24
                 },
                 "namePlacement": "left"
               },
@@ -4924,7 +4942,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -5010,7 +5028,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -5096,7 +5114,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -5182,7 +5200,7 @@
                   "values": false
                 },
                 "text": {
-                  "valueSize": 32
+                  "valueSize": 48
                 }
               },
               "fieldConfig": {
@@ -5303,7 +5321,7 @@
                         "x": 0,
                         "y": 7,
                         "width": 24,
-                        "height": 6
+                        "height": 7
                       }
                     },
                     {
@@ -5314,7 +5332,7 @@
                           "name": "panel-8"
                         },
                         "x": 0,
-                        "y": 13,
+                        "y": 14,
                         "width": 24,
                         "height": 7
                       }
@@ -5815,7 +5833,7 @@
                         "x": 0,
                         "y": 0,
                         "width": 8,
-                        "height": 8
+                        "height": 11
                       }
                     },
                     {
@@ -5852,7 +5870,7 @@
                           "name": "panel-49"
                         },
                         "x": 0,
-                        "y": 8,
+                        "y": 11,
                         "width": 6,
                         "height": 5
                       }
@@ -5865,7 +5883,7 @@
                           "name": "panel-50"
                         },
                         "x": 6,
-                        "y": 8,
+                        "y": 11,
                         "width": 6,
                         "height": 5
                       }
@@ -5878,7 +5896,7 @@
                           "name": "panel-51"
                         },
                         "x": 12,
-                        "y": 8,
+                        "y": 11,
                         "width": 6,
                         "height": 5
                       }
@@ -5891,7 +5909,7 @@
                           "name": "panel-52"
                         },
                         "x": 18,
-                        "y": 8,
+                        "y": 11,
                         "width": 6,
                         "height": 5
                       }
