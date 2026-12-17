@@ -62,7 +62,7 @@ scrape_configs:
       module:
         - http_2xx
     static_configs:
-      - targets: [http://host:8002/api/health]
+      - targets: [http://grafana:3000/api/health]
         labels: {service: Grafana, icon: "📊"}
       - targets: [http://host:8001/alive]
         labels: {service: Vaultwarden, icon: "🔐"}
