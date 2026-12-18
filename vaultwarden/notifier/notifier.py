@@ -1,4 +1,5 @@
 """Telegram alerts for Vaultwarden emergency access (PostgreSQL)."""
+import html
 import json
 import os
 import sys
@@ -37,7 +38,7 @@ def log(text):
     print(text, flush=True)
 
 def send(text):
-    data = urllib.parse.urlencode({"chat_id": CHAT_ID, "text": text, "parse_mode": "Markdown"}).encode()
+    data = urllib.parse.urlencode({"chat_id": CHAT_ID, "text": text, "parse_mode": "HTML"}).encode()
     try:
         with urllib.request.urlopen(f"{API}/bot{TOKEN}/sendMessage", data=data, timeout=20) as r:
             body = r.read()
@@ -69,14 +70,15 @@ def process(rows, state):
         old = state.get(uuid, {})
         same = old.get("status") == status and old.get("started") == str(started)
         kind = "takeover" if atype == 1 else "view"
+        owner_h, contact_h = html.escape(owner), html.escape(contact)
 
         if status == INITIATED and (not same or now - old["sent"] >= REPEAT):
             deadline = f"{started + timedelta(days=days):%Y-%m-%d %H:%M} UTC" if started else "unknown"
-            send(f"🚨 *Vaultwarden*: {contact} requested emergency access ({kind}) "
-                 f"to {owner}'s vault.\nGranted automatically after: {deadline}")
+            send(f"🚨 <b>Vaultwarden</b>: {contact_h} requested emergency access ({kind}) "
+                 f"to {owner_h}'s vault.\nGranted automatically after: {deadline}")
         elif status == APPROVED and not same:
-            send(f"🔓 *Vaultwarden*: emergency access ({kind}) to {owner}'s vault "
-                 f"is now GRANTED to {contact}.")
+            send(f"🔓 <b>Vaultwarden</b>: emergency access ({kind}) to {owner_h}'s vault "
+                 f"is now GRANTED to {contact_h}.")
         else:
             continue
         state[uuid] = {"status": status, "started": str(started), "sent": now,
@@ -86,8 +88,8 @@ def process(rows, state):
 
     for uuid in set(state) - active:
         s = state[uuid]
-        send(f"✅ *Vaultwarden*: emergency access by {s['contact']} to "
-             f"{s['owner']}'s vault was rejected or removed.")
+        send(f"✅ <b>Vaultwarden</b>: emergency access by {html.escape(s['contact'])} to "
+             f"{html.escape(s['owner'])}'s vault was rejected or removed.")
         del state[uuid]
         save(state)
         log(f"alert sent: {uuid} cleared")
