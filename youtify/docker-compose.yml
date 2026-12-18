@@ -19,7 +19,3 @@ services:
       - ./config.json:/app/config.json:ro
       - ./credentials.json:/app/credentials.json:ro
       - ./logs:/app/logs
-
-networks:
-  shared-db:
-    external: true
